@@ -6,18 +6,20 @@ var id := ""; var model: Node3D; var sk: Skeleton3D; var ap: AnimationPlayer
 var mats := []; var faces := {}; var face_now := ""; var cur := ""; var flash := 0.0; var glow := 0.0; var glow_col := Color("ffd9a0")
 var props := {}; var sockets := {}; var yaw := 0.0; var spin := 0.0; var hit_alt := false; var mir := false; var shadow: MeshInstance3D; var scooter: Node3D; var stars: Node3D; var vortex: Node3D
 var head_mat: ShaderMaterial
+var fall := 0; var last_st := -1; var hit_h := "mid"; var air_n := 1.0; var jolt := Vector3.ZERO; var jolt_v := Vector3.ZERO; var tremble := 0.0; var trail: MeshInstance3D; var pts := []; var kin := 0.0; var bone := {}
 
 func setup(id_: String) -> FighterView:
 	id = id_; var d := DIR % id; model = load(d + id + ".glb").instantiate(); add_child(model); sk = model.find_children("*", "Skeleton3D", true, false)[0]
-	var ol := ShaderMaterial.new(); ol.shader = load("res://assets/shaders/outline.gdshader")
 	for m in model.find_children("*", "MeshInstance3D", true, false):
 		var mt := ShaderMaterial.new(); mt.shader = load("res://assets/shaders/fighter.gdshader"); mt.set_shader_parameter("tex", load(d + ("body.webp" if m.name.begins_with("Body") else "face_neutral.webp")))
-		if Fx.quality > 0: mt.next_pass = ol
+		if Fx.quality > 0: var ol := ShaderMaterial.new(); ol.shader = load("res://assets/shaders/outline.gdshader"); ol.set_shader_parameter("tex", mt.get_shader_parameter("tex")); mt.next_pass = ol
 		m.material_override = mt; mats.append(mt); m.extra_cull_margin = 2.0
 		if not m.name.begins_with("Body"): head_mat = mt
 	for f in ["neutral", "angry", "happy", "hurt"]: faces[f] = load(d + "face_%s.webp" % f)
 	ap = AnimationPlayer.new(); sk.get_parent().add_child(ap); ap.root_node = ap.get_path_to(sk.get_parent()); ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	ap.add_animation_library("", AnimLib.library(id, sk, GameData.fighter(id).stance))
+	for b in AnimLib.BONES: bone[b] = sk.find_bone(b)
+	trail = MeshInstance3D.new(); trail.mesh = ImmediateMesh.new(); trail.top_level = true; trail.cast_shadow = 0; var tm := StandardMaterial3D.new(); tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; tm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; tm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; tm.vertex_color_use_as_albedo = true; tm.cull_mode = BaseMaterial3D.CULL_DISABLED; trail.material_override = tm; add_child(trail)
 	for h in ["hand_r", "hand_l"]:
 		var b := BoneAttachment3D.new(); b.bone_name = h; sk.add_child(b); sockets[h] = b
 	shadow = MeshInstance3D.new(); shadow.mesh = PlaneMesh.new(); shadow.mesh.size = Vector2(1.3, 1.0); var sm := Fx.bmat(Color(0, 0, 0, .55), "soft", false); sm.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; shadow.material_override = sm; shadow.cast_shadow = 0; add_child(shadow); shadow.position.y = .015
@@ -49,26 +51,29 @@ static func phase(f: float, s: float, a: float, r: float) -> float:
 	return minf(3, 2 + (f - s - a) / r)
 
 func sync(x: FightSim.Fighter, sim: FightSim, dt: float) -> void:
-	var S := FightSim.St; var tgt := Vector3(x.p.x, x.y, x.p.y)
+	var S := FightSim.St; var h: float = x.y if x.y < 1.0 else 1.0 + (x.y - 1.0) * .45; var tgt := Vector3(x.p.x, h, x.p.y) # tall launches are drawn lower so they stay in frame
 	position = position.lerp(tgt, 1.0 - exp(-dt * 38.0)) if position.distance_to(tgt) < 1.5 else tgt
 	var want := atan2(x.face.x, x.face.y); var cheat := .30 if x.st in FightSim.FREE else (.12 if x.st == S.ATTACK or x.st == S.POWER else .2)
 	want -= signf(x.face.x) * cheat; yaw = lerp_angle(yaw, want, 1.0 - exp(-dt * 16.0)); spin = 0.0; glow = lerpf(glow, 0, dt * 5)
 	var prop := ""; var fc := "neutral"; var manual := -1.0; var a := "idle"; var bl := .10; var sp := 1.0; var extra := Vector3.ZERO
+	if x.st == S.AIRHIT and last_st != S.AIRHIT: fall = (x.combo + x.f + int(absf(x.p.x) * 10)) % (2 if id in ["CHAR_02", "CHAR_06", "CHAR_08", "CHAR_09"] else 3) # long skirts skip the tumble; back fall, face fall or tumble
+	last_st = x.st
 	match x.st:
 		S.IDLE: a = "idle"; bl = .14
-		S.WALK:
-			var f := Vector2(x.v.x, x.v.y).dot(x.face); a = "side" if absf(x.v.y) > absf(x.v.x) else ("walk_f" if f > 0 else "walk_b"); sp = 1.35; bl = .12
+		S.WALK: # playback follows ground speed, one cycle is .80 m
+			var f := Vector2(x.v.x, x.v.y).dot(x.face); a = "side" if absf(x.v.y) > absf(x.v.x) else ("walk_f" if f > 0 else "walk_b"); sp = x.v.length() / .80 if a != "side" else 1.0; bl = .12
 		S.CROUCH: a = "crouch"
 		S.BLOCK: a = "block_low" if x.guard_low else "block"; bl = .05; fc = "angry"
 		S.BLOCKSTUN: a = "blockstun"; bl = .03; fc = "angry"
 		S.JUMP: a = "airkick" if x.move == "air" else "jump"
 		S.ATTACK: a = sim.moves[x.move].anim; fc = "angry"
 		S.POWER: a = sim.powers[x.id][x.pw].anim; fc = "angry"; prop = sim.powers[x.id][x.pw].prop
-		S.HITSTUN: a = "hit_b" if hit_alt else "hit"; bl = .03; fc = "hurt"
-		S.AIRHIT: a = "airhit"; bl = .06; fc = "hurt"
+		S.HITSTUN: a = {"high": "hit", "mid": "hit_b", "low": "hit_low"}[hit_h] + ("_2" if hit_alt else ""); bl = .03; fc = "hurt"; sp = .46 / maxf(.2, x.dur / 60.0)
+		S.AIRHIT: # progress follows the arc, so the body meets the floor as the arc ends
+			a = "airhit" + ["", "_2", "_3"][fall]; bl = .06; fc = "hurt"; var g: float = sim.B.gravity; var left := (x.vy + sqrt(maxf(0, x.vy * x.vy + 2 * g * maxf(0, x.y)))) / g * 60.0; manual = clampf(x.f / maxf(1.0, x.f + left), 0, 1)
 		S.THROWN: a = "thrown"; bl = .05; fc = "hurt"
-		S.DOWN, S.KO: a = "down"; bl = .08; fc = "hurt"
-		S.GETUP: a = "getup"
+		S.DOWN, S.KO: a = "down" + ["", "_2", "_3"][fall]; bl = .08; fc = "hurt"
+		S.GETUP: a = "getup_2" if fall == 1 else "getup"; bl = .10; manual = clampf(x.f / float(sim.B.getup_frames), 0, 1)
 		S.DODGE: a = "dodge"; bl = .04; sp = 1.1
 		S.DIZZY: a = "dizzy"; fc = "hurt"
 		S.WIN: a = "win"; fc = "happy"
@@ -81,15 +86,54 @@ func sync(x: FightSim.Fighter, sim: FightSim, dt: float) -> void:
 		if a == "meditate": extra.y = .45 * smoothstep(.3, 1.0, manual) * (1 - smoothstep(1.9, 2.4, manual))
 	var base := cur.trim_suffix("_m"); if x.st in FightSim.FREE or base != a: mir = x.face.x < 0
 	if a != base or mir != cur.ends_with("_m") or (x.f <= 1 and x.st in [S.HITSTUN, S.ATTACK]): cur = ""; play(a, bl, sp)
+	elif x.st == S.WALK: ap.speed_scale = 1.0; ap.play(cur, -1, sp)
 	if manual >= 0:
-		ap.advance(0); ap.seek(minf(manual, ap.current_animation_length), true) if ap.current_animation != "" else null
+		kin += dt; ap.advance(dt); if ap.current_animation != "": ap.seek(minf(manual, ap.current_animation_length - .0005), true)
 	else: ap.advance(dt)
 	model.rotation.y = yaw + spin; model.position = extra
+	var limb := ""
+	if x.st == S.ATTACK or (x.st == S.JUMP and x.move == "air"): limb = Motion.LIMB.get(Motion.SET[id].get(a, "@" + a), "")
+	elif x.st == S.POWER and a in ["whip", "swing", "palm", "lob"]: limb = "r"
+	if mir and limb != "": limb = {"l": "r", "r": "l", "L": "R", "R": "L"}[limb]
+	if x.st == S.ATTACK and x.hit_ok and limb != "" and x.target >= 0: _reach(limb, sim.fs[x.target], sim.moves[x.move].height, smoothstep(.8, 1.05, manual) * (1 - smoothstep(2.05, 2.5, manual)))
+	_react(dt, x); _trail(limb if manual > .45 and manual < 2.35 else "", dt)
 	if x.st == S.KO or x.st == S.DOWN: model.position.y = .02
 	_special(x, sim, prop, manual)
-	set_face(fc); shadow.position.y = .015 - x.y; shadow.scale = Vector3.ONE * clampf(1.0 - x.y * .3, .4, 1)
+	set_face(fc); shadow.position.y = .015 - h; shadow.scale = Vector3.ONE * clampf(1.0 - x.y * .3, .4, 1)
 	flash = maxf(0, flash - dt * 6)
-	for m in mats: m.set_shader_parameter("flash", flash * .32); m.set_shader_parameter("glow", glow); m.set_shader_parameter("rim_color", glow_col)
+	for m in mats: m.set_shader_parameter("flash", flash * .16); m.set_shader_parameter("glow", glow); m.set_shader_parameter("rim_color", glow_col)
+
+## a blow lands on the body it hit: the striking limb bends its last centimetres to the target
+func _reach(limb: String, t: FightSim.Fighter, h: String, w: float) -> void:
+	if w <= .01: return
+	var foot := limb in ["L", "R"]; var s := limb.to_lower(); var n: Array = ["thigh_", "shin_", "foot_"] if foot else ["upper_arm_", "lower_arm_", "hand_"]; var A: int = bone[n[0] + s]; var B: int = bone[n[1] + s]; var C: int = bone[n[2] + s]
+	var hy: float = {"high": 1.52, "mid": 1.18, "low": .30}.get(h, 1.2); var goal := sk.to_local(Vector3(t.p.x, t.y + hy, t.p.y) + (global_position - Vector3(t.p.x, global_position.y, t.p.y)).normalized() * .16)
+	var ga := sk.get_bone_global_pose(A); var gb := sk.get_bone_global_pose(B); var gc := sk.get_bone_global_pose(C); var d := goal - gc.origin; goal = gc.origin + d.limit_length(.26) * w
+	var mid := gb.origin - ga.origin.lerp(gc.origin, .5); var r := AnimLib._ik(ga.origin, goal, sk.get_bone_rest(B).origin, sk.get_bone_rest(C).origin, mid if mid.length() > .02 else Vector3(0, -1, 0), Vector3(0, 0, 1 if foot else -1))
+	var pa := sk.get_bone_global_pose(sk.get_bone_parent(A)).basis; sk.set_bone_pose_rotation(A, (pa.inverse() * r[0]).get_rotation_quaternion()); sk.set_bone_pose_rotation(B, (r[0].inverse() * r[1]).get_rotation_quaternion()); sk.set_bone_pose_rotation(C, (r[1].inverse() * gc.basis).get_rotation_quaternion())
+
+func hit(from: Vector3, power: float, height: String) -> void: ## called by the match when this fighter is struck
+	hit_h = height if height in ["high", "mid", "low"] else "mid"; hit_alt = not hit_alt; flash = 1.0; tremble = power
+	var d := (position - from).normalized(); var l := Basis(Vector3.UP, yaw).inverse() * d; jolt_v += Vector3(l.z * 9.0, 7.0 if hit_alt else -7.0, -l.x * 6.0) * power
+
+func _react(dt: float, x: FightSim.Fighter) -> void: ## springy follow-through on spine, neck and head; the face itself never bends
+	var t := minf(dt, .03); jolt_v += (-jolt * 190.0 - jolt_v * 13.0) * t; jolt += jolt_v * t; jolt = jolt.clamp(Vector3.ONE * -.4, Vector3.ONE * .4); tremble = maxf(0, tremble - dt * 4)
+	if tremble > 0 and x.st in [FightSim.St.HITSTUN, FightSim.St.AIRHIT, FightSim.St.BLOCKSTUN]: model.position.x += sin(Time.get_ticks_msec() * .11) * .028 * tremble
+	if jolt.length() < .002: return
+	for k in [["spine", .30], ["chest", .35], ["neck", .5], ["head", .5]]: var i: int = bone[k[0]]; sk.set_bone_pose_rotation(i, sk.get_bone_pose_rotation(i) * Quaternion.from_euler(jolt * k[1]))
+
+func _trail(limb: String, dt: float) -> void:
+	if Fx.quality == 0: return
+	for q in pts: q[2] -= dt * 7.5
+	while pts.size() and pts[-1][2] <= 0: pts.pop_back()
+	if limb != "":
+		var foot := limb in ["L", "R"]; var s := limb.to_lower(); var e := sk.global_transform * sk.get_bone_global_pose(bone[("foot_" if foot else "hand_") + s]); var m := sk.global_transform * sk.get_bone_global_pose(bone[("shin_" if foot else "lower_arm_") + s]); var dir := (e.origin - m.origin).normalized(); pts.push_front([e.origin + dir * .12, e.origin - dir * .10, 1.0])
+		if pts.size() > 16: pts.pop_back()
+	var im: ImmediateMesh = trail.mesh; im.clear_surfaces()
+	if pts.size() < 3: return
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for q in pts: var c := glow_col.lerp(Color.WHITE, .55); im.surface_set_color(Color(c.r, c.g, c.b, q[2] * q[2] * .55)); im.surface_add_vertex(q[0]); im.surface_set_color(Color(c.r, c.g, c.b, 0)); im.surface_add_vertex(q[1])
+	im.surface_end()
 
 func _special(x: FightSim.Fighter, sim: FightSim, prop: String, ph: float) -> void:
 	if prop == "scarf" and (ph < .85 or ph > 2.35): prop = ""

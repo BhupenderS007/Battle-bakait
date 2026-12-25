@@ -1,6 +1,9 @@
 [
  {"id":"sansad","name":"संसद अखाड़ा","latin":"Sansad Akhada","desc":"काल्पनिक गोल संसद, असली हंगामा","sky":["f6b26b","5b6fb0"],"sun":"ffe2b8","floor":"c9b28a"},
  {"id":"rally","name":"चुनावी रैली मैदान","latin":"Chunavi Rally Maidan","desc":"झंडे, लाउडस्पीकर और धूल","sky":["9fd0ff","3f7fd0"],"sun":"fff4dc","floor":"b98d5a"},
- {"id":"chaupal","name":"चाय चौपाल","latin":"Chai Chaupal","desc":"बरगद, चाय और गरमागरम बहस","sky":["ff9d6b","6a4a8c"],"sun":"ffc490","floor":"a9744a"},
- {"id":"studio","name":"प्राइम टाइम स्टूडियो","latin":"Prime Time Studio","desc":"जहाँ सब एक साथ बोलते हैं","sky":["241a4a","0c0a1e"],"sun":"dfe6ff","floor":"2c2f52"}
+ {"id":"chaupal","name":"चाय चौपाल","latin":"Chai Chaupal","desc":"बरगद, चाय और गरमागरम बहस","sky":["e8b48c","6a78a8"],"sun":"ffc490","floor":"a9744a"},
+ {"id":"studio","name":"प्राइम टाइम स्टूडियो","latin":"Prime Time Studio","desc":"जहाँ सब एक साथ बोलते हैं","sky":["241a4a","0c0a1e"],"sun":"dfe6ff","floor":"2c2f52"},
+ {"id":"akhara","name":"मिल का अखाड़ा","latin":"Purana Mill Akhara","desc":"मिट्टी, पसीना और बकैती","sky":["8aa2c4","2a2622"],"sun":"ffe2b4","floor":"c4683c"},
+ {"id":"mela","name":"भोजपुर का मेला","latin":"Bhojpur Ka Mela","desc":"जलेबी गरम, माहौल नरम","sky":["9a90b8","4a4260"],"sun":"ffcf9a","floor":"8a7060"},
+ {"id":"rooftop","name":"मोहल्ले की छत","latin":"Mohalla Chhat","desc":"रात दो बजे, लाइट गई हुई है","sky":["6f8fd8","14203c"],"sun":"bccfff","floor":"6a7488"}
 ]

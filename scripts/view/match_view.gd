@@ -3,7 +3,7 @@ extends Node3D
 ## Runs or mirrors a match, drives fighters, camera, effects, audio and the victory cinematic.
 signal finished(action: String)
 var sim := FightSim.new(); var views: Array[FighterView] = []; var arena: Arena; var fx: Fx; var hud: Hud; var cam: Camera3D; var cfg := {}
-var ais := {}; var humans: Array = []; var online := false; var shake := 0.0; var hitstop := 0; var zoom_t := 0.0; var zoom_i := -1; var shots := {}; var cam_p := Vector3(0, 1.7, 7); var cam_l := Vector3(0, 1.1, 0); var vic := -1.0; var seat := Vector3.ZERO; var win_i := -1; var steps := {}; var over: Control; var paused := false; var last_sent := -1; var got := 0; var demo := false; var fast := 1; var rings := []
+var ais := {}; var humans: Array = []; var online := false; var shake := 0.0; var hitstop := 0; var zoom_t := 0.0; var zoom_i := -1; var shots := {}; var cam_p := Vector3(0, 1.7, 7); var cam_l := Vector3(0, 1.1, 0); var vic := -1.0; var seat := Vector3.ZERO; var win_i := -1; var steps := {}; var over: Control; var paused := false; var last_sent := -1; var got := 0; var demo := false; var fast := 1; var rings := []; var orbit := 0.0
 const WORDS := ["धड़ाम!", "ढिशुम!", "पटाक!", "भड़ाम!", "चटाक!", "धोबी पछाड़!"]
 
 ## cfg: teams, arena, humans: {fighter index: {player, dev}}, level, online, you, names
@@ -24,7 +24,7 @@ func setup(c: Dictionary) -> String:
 		if tag != "": var l := Mk.label(v, tag, 48, UI.TEAM[sim.fs[i].team].lightened(.35), Vector3(0, 2.16, 0), true, false); l.no_depth_test = true; l.name = "tag"
 	hud = Hud.new(); add_child(hud); hud.setup(sim, humans, online); hud.pause_pressed.connect(toggle_pause)
 	if online: Net.snap.connect(_on_snap); Net.evs.connect(_events); Net.state.connect(_net_state)
-	Snd.play_music("fight1" if c.arena in ["sansad", "rally"] else "fight2"); Snd.ambience(true); _camera(1.0); return ""
+	Snd.play_music("fight1" if c.arena in ["sansad", "rally", "akhara"] else "fight2"); Snd.ambience(true); _camera(1.0); return ""
 
 func _exit_tree() -> void: Snd.ambience(false); Snd.hush(); Engine.time_scale = 1.0
 func _on_snap(s: Dictionary) -> void: sim.apply_snapshot(s); got = 0
@@ -77,8 +77,12 @@ func _camera(dt: float) -> void:
 		if x.hp <= 0 and sim.phase == FightSim.Ph.FIGHT: continue
 		lo = lo.min(x.p); hi = hi.max(x.p); n += 1
 	if n == 0: return
-	var c := (lo + hi) / 2; var spread := maxf(hi.x - lo.x, 1.6); var asp := get_viewport().get_visible_rect().size.aspect(); var dist := clampf((spread + 2.7) / (2 * tan(deg_to_rad(cam.fov / 2)) * asp), 5.0, 10.5) + (hi.y - lo.y) * .35
-	var tp := Vector3(c.x * .94, 1.55 + dist * .07, c.y * .5 + dist); var tl := Vector3(c.x, 1.02, c.y * .5)
+	var c := (lo + hi) / 2; var spread := maxf(hi.x - lo.x, 1.6); var asp := get_viewport().get_visible_rect().size.aspect(); var dist := clampf((spread + 2.3) / (2 * tan(deg_to_rad(cam.fov / 2)) * asp), 4.3, 10.5) + (hi.y - lo.y) * .2
+	var turn := 0.0; var up := 0.0 # one on one: swing round so the pair stays side-on; follow launches upward
+	for x in sim.fs: up = maxf(up, x.y if x.y < 1.0 else 1.0 + (x.y - 1.0) * .45)
+	if n == 2 and sim.fs.size() == 2: var d := sim.fs[1].p - sim.fs[0].p; d *= signf(d.x) if d.x != 0 else 1.0; turn = clampf(atan2(d.y, maxf(d.x, .01)), -.42, .42) * smoothstep(.3, 1.0, d.length())
+	dist += minf(up, 1.6) * .9; orbit = lerpf(orbit, turn, 1 - exp(-dt * 3.0))
+	var tp := Vector3(c.x - sin(orbit) * dist, (1.18 if sim.fs.size() == 2 else 2.15) + dist * .075 + up * .45, c.y + cos(orbit) * dist); var tl := Vector3(c.x, .96 + up * .52, c.y)
 	if sim.phase == FightSim.Ph.INTRO and sim.round_no == 1:
 		var k := clampf(sim.pf / float(sim.B.intro_frames), 0, 1); var t := 0 if k < .5 else 1; var who := _first(t); var kk := fposmod(k * 2, 1.0) if k < 1 else 1.0; var f := views[who].position; var sd := 1 if t == 0 else -1; tp = f + Vector3(sd * (2.1 - kk * .5), 1.5, 2.5 - kk * .3); tl = f + Vector3(sd * .15, 1.28, 0)
 		if sim.pf < 3 or absi(sim.pf - int(sim.B.intro_frames) / 2) < 2: cam_p = tp; cam_l = tl
@@ -125,13 +129,13 @@ func _intro() -> void:
 func _contact(i: int, j: int) -> Vector3:
 	var a := views[i].position; var b := views[j].position; return a.lerp(b, .72) + Vector3(0, 1.15, .25)
 func _hit(e: Dictionary) -> void:
-	var p := _contact(e.i, e.j); var big: bool = e.big; views[e.j].flash = 1.0; views[e.j].hit_alt = not views[e.j].hit_alt; Snd.sfx("hit_heavy" if big else "hit_light"); fx.flash(p, Color("ffe08a") if big else Color("fff4d0"), 1.5 if big else .95, .18); fx.burst(p, Color("ffb03a"), 16 if big else 8, 5 if big else 3.5, .13, .3); hitstop = 6 if big else 3; shake = maxf(shake, .65 if big else .3)
-	if big or e.c in [3, 5, 7]: fx.word(p + Vector3(randf_range(-.3, .3), .55, .1), WORDS[randi() % (WORDS.size() if big else 5)], UI.GOLD if big else UI.PAPER, 92 if big else 66)
+	var p := _contact(e.i, e.j); var big: bool = e.big; views[e.j].hit(views[e.i].position, 1.0 if big else .55, e.get("h", "mid")); Snd.sfx("hit_heavy" if big else "hit_light"); fx.flash(p, Color("ffe08a") if big else Color("fff4d0"), .95 if big else .6, .13); fx.burst(p, Color("ffb03a"), 16 if big else 8, 5 if big else 3.5, .13, .3); hitstop = 9 if big else (6 if e.ctr else 4); shake = maxf(shake, .65 if big else .3)
+	if big or e.c in [3, 5, 7]: fx.word(p + Vector3(randf_range(-.3, .3), .48, .1), WORDS[randi() % (WORDS.size() if big else 5)], UI.GOLD if big else UI.PAPER, 74 if big else 54)
 	if e.c == 4: Snd.say("sys_combo")
 	if big: Snd.cheer("crowd_ooh", -10)
 
 func _power_start(e: Dictionary) -> void:
-	var q: Dictionary = GameData.powers[sim.fs[e.i].id][e.k]; zoom_t = .55; zoom_i = e.i; Snd.sfx("p_charge", 1, -3); Snd.say("power_%s_%d" % [sim.fs[e.i].id, e.k + 1], true); fx.ring(views[e.i].position, Color(q.color), 1.3, .35); fx.word(views[e.i].position + Vector3(0, 2.0, .2), q.name + "!", Color(q.color).lightened(.35), 72)
+	var q: Dictionary = GameData.powers[sim.fs[e.i].id][e.k]; zoom_t = .55; zoom_i = e.i; Snd.sfx("p_charge", 1, -3); Snd.say("power_%s_%d" % [sim.fs[e.i].id, e.k + 1], true); fx.ring(views[e.i].position, Color(q.color), 1.3, .35); fx.word(views[e.i].position + Vector3(-signf(sim.fs[e.i].face.x) * .75, 1.72, .2), q.name + "!", Color(q.color).lightened(.35), 58)
 	fx.burst(views[e.i].position + Vector3(0, 1, 0), Color(q.color), 14, 2.4, .16, .5, 2.0); views[e.i].glow_col = Color(q.color)
 func _power_active(e: Dictionary) -> void:
 	var x := sim.fs[e.i]; var q: Dictionary = GameData.powers[x.id][e.k]; var c := Color(q.color); var p := views[e.i].position; var f := Vector3(x.face.x, 0, x.face.y); Snd.sfx(q.sfx)
@@ -141,8 +145,10 @@ func _power_active(e: Dictionary) -> void:
 		"dust_ring": fx.ring(p, c, q.radius, .6); fx.burst(p + Vector3(0, .3, 0), Color(.85, .7, .45, .6), 24, 4, .4, .7, 0, "soft", false)
 		"water": fx.ring(p, c, q.radius, .6); fx.burst(p + Vector3(0, .6, 0), Color(.6, .85, 1, .8), 30, 5, .14, .7, -8)
 		"beam":
-			var b := MeshInstance3D.new(); b.mesh = CylinderMesh.new(); b.mesh.top_radius = .14; b.mesh.bottom_radius = .24; b.mesh.height = q.reach; b.material_override = Mk.mat(Color(1, .85, .35, .75), 3.0); b.cast_shadow = 0; add_child(b); b.position = p + Vector3(0, 1.25, 0) + f * (q.reach / 2 + .4); b.look_at(b.position + f, Vector3.UP); b.rotate_object_local(Vector3.RIGHT, -PI / 2); var t := create_tween(); t.tween_property(b, "scale", Vector3(1.5, 1, 1.5), .08); t.tween_property(b, "scale", Vector3(.01, 1, .01), .22); t.tween_callback(b.queue_free); shake = .6
-		"scarf", "energy", "glow", "pages", "spark": fx.flash(p + f * .8 + Vector3(0, 1.2, .1), c, 1.7, .25); fx.burst(p + f * .9 + Vector3(0, 1.2, 0), c, 18, 4, .18, .45, -2)
+			var b := MeshInstance3D.new(); b.mesh = CylinderMesh.new(); b.mesh.top_radius = .20; b.mesh.bottom_radius = .13; b.mesh.height = q.reach; var bm := ShaderMaterial.new(); bm.shader = load("res://assets/shaders/beam.gdshader"); b.material_override = bm;
+			for pg in 3: fx.burst(p + Vector3(0, 1.25, 0) + f * (.8 + pg * .9), Color(1, .9, .55), 7, 2.6, .12, .5, -1)
+			b.cast_shadow = 0; add_child(b); b.position = p + Vector3(0, 1.25, 0) + f * (q.reach / 2 + .4); b.look_at(b.position + f, Vector3.UP); b.rotate_object_local(Vector3.RIGHT, -PI / 2); var t := create_tween(); t.tween_property(b, "scale", Vector3(1.5, 1, 1.5), .08); t.tween_property(b, "scale", Vector3(.01, 1, .01), .22); t.tween_callback(b.queue_free); shake = .6
+		"scarf", "energy", "glow", "pages", "spark": fx.flash(p + f * .8 + Vector3(0, 1.2, .1), c, 1.1, .2); fx.burst(p + f * .9 + Vector3(0, 1.2, 0), c, 18, 4, .18, .45, -2)
 		"electric", "speed", "chess": fx.burst(p + Vector3(0, .7, 0), c, 22, 4, .16, .5, 0)
 		_: fx.flash(p + f * .6 + Vector3(0, 1.2, .1), c, 1.2, .2)
 

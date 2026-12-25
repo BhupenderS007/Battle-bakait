@@ -1,7 +1,7 @@
 class_name AnimLib
 extends RefCounted
-## Poses are written as goals (hands, feet, hips) and solved with two-bone IK for each
-## fighter's own proportions, then baked into ordinary Animation resources.
+## Hand-keyed goals (hands, feet, hips) for signature powers and the chair scene, solved with
+## two-bone IK for each fighter's own proportions. Motion adds the recorded clips and bakes.
 ## Attack keys use phase time: 0 start, 1 first active frame, 2 last active frame, 3 end.
 const PHASED := ["jab","cross","hook","kick","sweep","uppercut","airkick","throw","spin","whip","ride","lob","swing","idea","rush","stomp","grab","palm","meditate","book","slam"]
 const BONES := ["hips","spine","chest","neck","head","upper_arm_l","lower_arm_l","hand_l","upper_arm_r","lower_arm_r","hand_r","thigh_l","shin_l","foot_l","thigh_r","shin_r","foot_r"]
@@ -86,37 +86,11 @@ static func clips(style: String) -> Dictionary:
 
 const LOOPS := ["idle", "walk_f", "walk_b", "side", "dizzy", "win", "stroll", "sit"]
 
-static func library(id: String, sk: Skeleton3D, style: String) -> AnimationLibrary:
-	if _cache.has(id): return _cache[id]
-	var lib := AnimationLibrary.new(); var cl := clips(style)
-	for n in cl:
-		lib.add_animation(n, _bake(sk, cl[n], n in LOOPS))
-		lib.add_animation(n + "_m", _bake(sk, cl[n].map(func(k): return [k[0], mirror(k[1])]), n in LOOPS))
-	_cache[id] = lib; return lib
-
-## fighters on the right use mirrored poses, so both chests stay open to the camera
-static func mirror(d: Dictionary) -> Dictionary:
-	var f := func(v: Vector3) -> Vector3: return v * Vector3(-1, 1, 1)
-	var r := func(v: Vector3) -> Vector3: return v * Vector3(1, -1, -1)
-	return {"hp": f.call(d.hp), "hr": r.call(d.hr), "sp": r.call(d.sp), "hd": r.call(d.hd), "la": f.call(d.ra), "ra": f.call(d.la), "lf": f.call(d.rf), "rf": f.call(d.lf), "lp": d.rp, "rp": d.lp, "eb": d.eb}
-
-static func _bake(sk: Skeleton3D, keys: Array, loop: bool) -> Animation:
-	var a := Animation.new(); a.length = maxf(keys[-1][0], .05); a.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
-	var tr := []
-	for b in BONES:
-		var i := a.add_track(Animation.TYPE_ROTATION_3D); a.track_set_path(i, NodePath("Skeleton3D:" + b)); a.track_set_interpolation_type(i, Animation.INTERPOLATION_CUBIC); tr.append(i)
-	var hp := a.add_track(Animation.TYPE_POSITION_3D); a.track_set_path(hp, NodePath("Skeleton3D:hips"))
-	# sample between goals too, so hands travel in straight lines and feet stay planted
-	for k in keys.size():
-		var subs := 3 if k + 1 < keys.size() else 1
-		for s in subs:
-			var w := s / float(subs); var d: Dictionary = keys[k][1]; var t: float = keys[k][0]
-			if s > 0:
-				var q := w * w * (3 - 2 * w); d = _mix(d, keys[k + 1][1], q); t = lerpf(t, keys[k + 1][0], w)
-			var r := solve(sk, d)
-			for i in BONES.size(): a.rotation_track_insert_key(tr[i], t, r[0][i])
-			a.position_track_insert_key(hp, t, r[1])
-	return a
+static func library(id: String, sk: Skeleton3D, _style := "") -> AnimationLibrary:
+	if not _cache.has(id):
+		var p := "res://assets/anim/%s.res" % id
+		_cache[id] = load(p) if ResourceLoader.exists(p) else Motion.build(id, sk)
+	return _cache[id]
 
 static func _mix(a: Dictionary, b: Dictionary, w: float) -> Dictionary:
 	var o := {}

@@ -11,3 +11,11 @@
 | Godot Engine 4.6.3 | godotengine.org | MIT |
 
 All lines are spoken by a fictional announcer. None is a quotation from a real person.
+
+## Taken from the reference file BattleBakait.html
+| Asset | Used for | Licence or note |
+|---|---|---|
+| `assets/anim/clips.bin`, `clips.json` | Body motion only, moved onto our own skeletons by `scripts/view/motion.gd` | **The file names no source or licence. Confirm you may use them before release** |
+| `assets/arenas/*.scn`, `tex`, `sky` | Parliament, rally, mill, fair and rooftop scenes, converted by `tools/arenas` | **Same: no source or licence is named in the file** |
+
+No face, body or character model from that file is used. All ten fighters come from the two character sheets.

@@ -130,9 +130,9 @@ func select() -> void:
 func _pick_random() -> void: screen.get_meta("pick").call(GameData.roster[randi() % GameData.roster.size()].id)
 
 func arena() -> void:
-	_screen("arena", UI.TEAL, Color("0e8f8a")); var m := _head("अखाड़ा चुनिए", select); var v: VBoxContainer = m.get_node("v"); var h := GridContainer.new(); h.columns = 4; h.add_theme_constant_override("h_separation", 18); h.size_flags_vertical = 6; h.size_flags_horizontal = 4; v.add_child(h)
+	_screen("arena", UI.TEAL, Color("0e8f8a")); var m := _head("अखाड़ा चुनिए", select); var v: VBoxContainer = m.get_node("v"); var h := GridContainer.new(); h.columns = 4; h.add_theme_constant_override("v_separation", 8); h.add_theme_constant_override("h_separation", 18); h.size_flags_vertical = 6; h.size_flags_horizontal = 4; v.add_child(h)
 	for a in GameData.arenas:
-		var c := UI.vb(10); h.add_child(c); var t := TextureRect.new(); t.texture = load("res://assets/arenas/%s.webp" % a.id) if ResourceLoader.exists("res://assets/arenas/%s.webp" % a.id) else null; t.custom_minimum_size = Vector2(280, 190); t.expand_mode = 1; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; c.add_child(t); var b := UI.button(a.name, func(): setup.arena = a.id; fight(), 24); c.add_child(b); var l := UI.label(a.desc, 18, UI.INK, false, 700); l.horizontal_alignment = 1; c.add_child(l); if a == GameData.arenas[0]: b.grab_focus()
+		var c := UI.vb(10); h.add_child(c); var t := TextureRect.new(); t.texture = load("res://assets/arenas/%s.webp" % a.id) if ResourceLoader.exists("res://assets/arenas/%s.webp" % a.id) else null; t.custom_minimum_size = Vector2(250, 128); t.expand_mode = 1; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; c.add_child(t); var b := UI.button(a.name, func(): setup.arena = a.id; fight(), 24); c.add_child(b); var l := UI.label(a.desc, 18, UI.INK, false, 700); l.horizontal_alignment = 1; c.add_child(l); if a == GameData.arenas[0]: b.grab_focus()
 
 func fight() -> void:
 	var hum := {0: {"player": 0, "dev": _dev(0)}}
@@ -255,7 +255,7 @@ func lobby() -> void:
 		for k in int(d.size) - c: b.add_child(UI.label("खाली जगह" + (": बॉट खेलेगा" if d.bots else ""), 20, Color("b7a6c4")))
 	var g := UI.hb(6); g.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(g)
 	for r2 in GameData.roster: var b2 := Button.new(); b2.icon = UI.portrait(r2.id); b2.expand_icon = true; b2.custom_minimum_size = Vector2(84, 92); b2.tooltip_text = r2.hindi; b2.add_theme_stylebox_override("normal", UI.sb(Color(r2.color), 0, 6, 4, UI.GOLD if me.ch == r2.id else UI.INK, 4)); b2.pressed.connect(func(): Net.send({"t": "pick", "ch": r2.id})); g.add_child(b2)
-	var f := UI.hb(14); f.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(f)
+	var f := HFlowContainer.new(); f.alignment = FlowContainer.ALIGNMENT_CENTER; f.add_theme_constant_override("h_separation", 12); f.add_theme_constant_override("v_separation", 8); v.add_child(f)
 	if me.host:
 		var ar := []; var now := 0
 		for i2 in GameData.arenas.size(): ar.append(GameData.arenas[i2].name)

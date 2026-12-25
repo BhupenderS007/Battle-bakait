@@ -10,7 +10,8 @@ Implemented = code exists. Tested = an automated test or a recorded run passed. 
 | Local two players on one keyboard or controllers | Implemented. Keyboard input tested, physical controller not |
 | Menus, settings, key changes, pause, rematch | Tested |
 | Victory scene (walk, chair, petals, chant, result) | Tested |
-| Four arenas with crowd | Tested by rendering |
+| Seven arenas with animated crowd | Tested by rendering |
+| Motion: 104 clips per fighter, own stance and strikes each, body recoil on hits | Tested by rendering. Faces are fixed to the head bone and cannot stretch |
 | Private rooms, reconnect, host leaving | Tested with separate processes on one machine. Not tested over the internet |
 | Encrypted (DTLS) server connection | Implemented, not tested. Needs a real certificate |
 | Owner dashboard | Tested as a local prototype. Not a hosted production service |
@@ -21,6 +22,6 @@ Implemented = code exists. Tested = an automated test or a recorded run passed. 
 | iOS | Not started. Shared project keeps it possible |
 
 ## Known limits
-- Models are generated from the design sheets. Hands are simple fists, and long clothes bend with the legs and have no cloth simulation.
+- Models are generated from the design sheets. Motion aims at the feel of Tekken 3 and 5; it is not studio motion capture made for these bodies, so hands and feet can still pass through clothes. Hands are simple fists, and long clothes bend with the legs and have no cloth simulation.
 - Each admin change reaches online players. Offline matches use the numbers shipped with the game.
 - In the admin server, one owner account exists. Room codes and rate limits lower the risk of abuse. They do not make it impossible.

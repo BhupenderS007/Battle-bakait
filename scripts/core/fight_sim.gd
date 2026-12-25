@@ -405,7 +405,7 @@ func _hit(i: int, j: int, m: Dictionary, launch: float, height: String, dir := V
 	if m.has("pull"): t.p = x.p + dir * maxf(0.8, minf(m.pull, x.p.distance_to(t.p))); t.v = Vector2.ZERO
 	if m.has("slow"): t.slow = int(m.slow)
 	if m.has("steal"): var s: float = minf(t.meter, m.steal); t.meter -= s; x.meter = minf(B.meter_max, x.meter + s)
-	_ev("hit", {"i": i, "j": j, "d": roundi(pwr * sc), "c": t.combo, "big": launch > 0 or m.damage >= 12, "s": m.get("sfx", "hit_heavy") if m.has("reach") and m.has("cancel") else "hit_heavy", "ctr": counter})
+	_ev("hit", {"i": i, "j": j, "d": roundi(pwr * sc), "c": t.combo, "big": launch > 0 or m.damage >= 12, "s": m.get("sfx", "hit_heavy") if m.has("reach") and m.has("cancel") else "hit_heavy", "ctr": counter, "h": height})
 	t.face = -dir
 	if t.hp <= 0: _ko(t, dir); return
 	var air := t.y > 0.05 or t.st == St.AIRHIT
@@ -439,7 +439,7 @@ func _separate() -> void:
 	for x in fs: x.p = Vector2(clampf(x.p.x, -B.arena_x, B.arena_x), clampf(x.p.y, -B.arena_z, B.arena_z))
 
 # ---------------------------------------------------------------- network snapshot
-const KEYS := ["p", "y", "v", "face", "st", "f", "dur", "hp", "meter", "move", "pw", "cd", "slow", "armor", "combo", "combo_dmg", "guard_low", "dealt"]
+const KEYS := ["p", "y", "v", "face", "st", "f", "dur", "hp", "meter", "move", "pw", "cd", "slow", "armor", "combo", "combo_dmg", "guard_low", "dealt", "vy", "target", "hit_ok"]
 func snapshot() -> Dictionary:
 	var a := []
 	for x in fs:

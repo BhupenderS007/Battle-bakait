@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode diffuse_burley, specular_disabled;
+render_mode cull_disabled, diffuse_burley, specular_disabled;
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform float flash = 0.0;
 uniform vec3 flash_color : source_color = vec3(1.0, 0.95, 0.8);
