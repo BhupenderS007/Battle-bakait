@@ -17,6 +17,9 @@ func go():
 		if f % 4 == 0: await process_frame
 		if o.vic == "": mv._physics_process(1 / 60.0)
 		mv._process(1 / 60.0); f += 1
+	if o.has("ko"): # skip to the knock-out
+		mv.fast = 1; var g = 0
+		while g < 30000 and not mv.sim.fs.any(func(x): return x.hp <= 0): mv._physics_process(1 / 60.0); g += 1; if g % 40 == 0: mv._process(1 / 60.0)
 	RenderingServer.render_loop_enabled = true
 	for i in int(o.n):
 		for k in 2:

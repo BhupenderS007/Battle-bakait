@@ -128,7 +128,7 @@ f1=np.where(isarm>.5,V[:,1]-sly,V[:,1]-hemy); f2=collar-V[:,1]
 BELT=hemy+.075; JH=hemy+.115; SL=Jd['upper_arm_l'][1]-.155; SHY=.235
 tk=ss(BELT+.045,BELT+.005,Vs[:,1])*(isarm<.5); Vs=Vs-nh*(.020*tk)[:,None]
 Vs=Vs-nh*(.018*ss(.095,.135,np.abs(Vs[:,0]))*ss(1.12,1.22,Vs[:,1]))[:,None]
-piece('shirt',Vs,Tt,[np.where(isarm>.40,-.05+0*Vs[:,1],Vs[:,1]-(BELT-.03)),np.minimum(neckf(Vs),yct-.030-Vs[:,1])],None,0)
+piece('shirt',Vs,Tt,[np.where(isarm>.40,-.05+0*Vs[:,1],Vs[:,1]-(BELT-.03)),np.minimum(neckf(Vs),yct-.030-Vs[:,1]),np.maximum(.112-np.abs(Vs[:,0]),1.13-Vs[:,1])],None,0)
 opn=lambda y:.030+.050*ss(1.10,1.40,y)
 Vj=hang+nh*.017+nh*(ss(JH+.10,JH-.02,V[:,1])*(isarm<.5)*.012+ss(SL+.06,SL-.01,V[:,1])*(isarm>.5)*.006)[:,None]
 def neckj(p): fr_=(np.sqrt((p[:,0]/.082)**2+(np.minimum(p[:,1]-yct-.01,0)/yh)**2)-1)*.07; return np.where(p[:,2]>0,fr_,yct+.008-p[:,1])
@@ -234,12 +234,14 @@ def waist(name,p,A,t_):
         A=soft(A,t_,14); up=ss(hj-.03,hj+.075,y); A*=(1-up)[:,None]; A[:,0]+=up        # belt and seat belong to the hips
     else:
         A[:,0]+=A[:,th].sum(1); A[:,th]=0; arm=A[:,[5,6,8,9]].sum(1)
-        lowb=(ss(BELT+.10,BELT+.01,y) if name=='shirt' else .45*ss(JH+.10,JH-.02,y))*(arm<.2); A*=(1-lowb)[:,None]; A[:,0]+=lowb; A=soft(A,t_,6)
+        lowb=(ss(BELT+.10,BELT+.01,y) if name=='shirt' else .45*ss(JH+.10,JH-.02,y))*(arm<.2); A*=(1-lowb)[:,None]; A[:,0]+=lowb; A=soft(A,t_,6 if name=='shirt' else 12)
     return A/A.sum(1,keepdims=True)
 for q_ in P:
     if q_[0] in('shirt','trousers','jacket'):
         q_[2]=waist(q_[0],q_[1],q_[2],q_[3])
         p,Aw,t=refine(q_[1],q_[2],q_[3]); n=normals(p,t); kind={'shirt':'torso','trousers':'leg','jacket':'jacket'}[q_[0]]; h_=folds(p,n,kind);
+        if q_[0]=='jacket':
+            js=Jd['upper_arm_l']; dd=np.hypot(np.abs(p[:,0])-abs(js[0])+.005,(p[:,1]-js[1]+.075)*.8); cz=np.exp(-(dd/.075)**4); h_=h_*(1-cz)+np.mean(h_)*.5*cz; p=p*(1-cz[:,None])+soft(p,t,30)*cz[:,None]; n=normals(p,t)
         if q_[0]=='trousers':
             hj=Jd['thigh_l'][1]; cz=np.exp(-(np.abs(p[:,0])/.055)**4)*ss(hj-.22,hj-.10,p[:,1])*ss(BELT-.02,BELT-.06,p[:,1]); h_=h_*(1-cz)+np.mean(h_)*.5*cz; p=p*(1-cz[:,None])+soft(p,t,25)*cz[:,None]; n=normals(p,t)
         pin=1. if q_[0]!='trousers' else ss(BELT-.03,BELT-.07,p[:,1]); p=p+n*((h_-.5*np.mean(h_))*pin*(.6 if q_[0]=='shirt' else 1.))[:,None]; q_[1],q_[2],q_[3]=p,Aw,t

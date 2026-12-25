@@ -2,17 +2,18 @@ class_name FighterView
 extends Node3D
 ## Draws one fighter from sim state. Owns no game rules.
 const DIR := "res://assets/characters/%s/"
+const HD := ["CHAR_04"] ## fighters whose clothes are separate layers and may swing
 var id := ""; var model: Node3D; var sk: Skeleton3D; var ap: AnimationPlayer
 var mats := []; var faces := {}; var face_now := ""; var cur := ""; var flash := 0.0; var glow := 0.0; var glow_col := Color("ffd9a0")
 var props := {}; var sockets := {}; var yaw := 0.0; var spin := 0.0; var hit_alt := false; var mir := false; var shadow: MeshInstance3D; var scooter: Node3D; var stars: Node3D; var vortex: Node3D
 var head_mat: ShaderMaterial
-var fall := 0; var last_st := -1; var hit_h := "mid"; var air_n := 1.0; var flip := 0.0; var jolt := Vector3.ZERO; var jolt_v := Vector3.ZERO; var tremble := 0.0; var trail: MeshInstance3D; var pts := []; var kin := 0.0; var bone := {}
+var fall := 0; var last_st := -1; var hit_h := "mid"; var air_n := 1.0; var flip := 0.0; var body_mat: ShaderMaterial; var cloth := false; var staged := false; var rag: Ragdoll; var last_from := Vector3.ZERO; var sway := Vector3.ZERO; var sway_v := Vector3.ZERO; var last_c := Vector3.INF; var jolt := Vector3.ZERO; var jolt_v := Vector3.ZERO; var tremble := 0.0; var trail: MeshInstance3D; var pts := []; var kin := 0.0; var bone := {}
 
 func setup(id_: String) -> FighterView:
 	id = id_; var d := DIR % id; model = load(d + id + ".glb").instantiate(); add_child(model); sk = model.find_children("*", "Skeleton3D", true, false)[0]
 	for m in model.find_children("*", "MeshInstance3D", true, false):
 		var mt := ShaderMaterial.new(); mt.shader = load("res://assets/shaders/fighter.gdshader"); mt.set_shader_parameter("tex", load(d + ("body.webp" if m.name.begins_with("Body") else "face_neutral.webp")))
-		if m.name.begins_with("Body"): mt.set_shader_parameter("detail", load(d + "body_d.webp"))
+		if m.name.begins_with("Body"): mt.set_shader_parameter("detail", load(d + "body_d.webp")); body_mat = mt; cloth = id in HD; mt.set_shader_parameter("cloth", cloth)
 		else: mt.set_shader_parameter("head", true)
 		m.material_override = mt; mats.append(mt); m.extra_cull_margin = 2.0
 		if not m.name.begins_with("Body"): head_mat = mt
@@ -52,6 +53,18 @@ static func phase(f: float, s: float, a: float, r: float) -> float:
 	return minf(3, 2 + (f - s - a) / r)
 
 func sync(x: FightSim.Fighter, sim: FightSim, dt: float) -> void:
+	if rag and rag.on:
+		if x.hp <= 0 and x.st in [FightSim.St.AIRHIT, FightSim.St.KO]:
+			var hp: Vector3 = rag.bodies.hips.global_position; shadow.global_position = Vector3(hp.x, .015, hp.z); shadow.scale = Vector3.ONE * clampf(1.2 - hp.y * .4, .4, 1); flash = maxf(0, flash - dt * 6)
+			for m in mats: m.set_shader_parameter("flash", flash * .16); m.set_shader_parameter("glow", 0.0)
+			trail.mesh.clear_surfaces(); _sway(dt); return
+		rag.stop(); shadow.position = Vector3(0, .015, 0); cur = ""
+	elif x.hp <= 0 and x.st in [FightSim.St.AIRHIT, FightSim.St.KO] and is_inside_tree(): # the last blow hands the body to physics
+		if rag == null: rag = Ragdoll.new().setup(sk)
+		show_prop(""); set_face("hurt"); if stars: stars.visible = false
+		var away := (position - last_from) * Vector3(1, 0, 1); away = away.normalized() if away.length() > .01 else Vector3(-x.face.x, 0, -x.face.y)
+		rag.start(away * 2.6 + Vector3(0, clampf(x.vy * .55, 2.4, 4.2), 0), away.cross(Vector3.UP) * -2.6); return
+	if cloth and not staged: staged = true; for m in mats: m.set_shader_parameter("stage", true)
 	var S := FightSim.St; var h: float = x.y if x.y < 1.2 else 1.2 + (x.y - 1.2) * .7; var tgt := Vector3(x.p.x, h, x.p.y) # tall launches are drawn lower so they stay in frame
 	position = position.lerp(tgt, 1.0 - exp(-dt * 38.0)) if position.distance_to(tgt) < 1.5 else tgt
 	var want := atan2(x.face.x, x.face.y); var cheat := .30 if x.st in FightSim.FREE else (.12 if x.st == S.ATTACK or x.st == S.POWER else .2)
@@ -102,7 +115,7 @@ func sync(x: FightSim.Fighter, sim: FightSim, dt: float) -> void:
 	if x.st == S.ATTACK and x.hit_ok and limb != "" and x.target >= 0: _reach(limb, sim.fs[x.target], sim.moves[x.move].height, smoothstep(.8, 1.05, manual) * (1 - smoothstep(2.05, 2.5, manual)))
 	_react(dt, x); _trail(limb if manual > .45 and manual < 2.35 else "", dt)
 	if x.st == S.KO or x.st == S.DOWN: model.position.y = .02
-	_special(x, sim, prop, manual)
+	_special(x, sim, prop, manual); _sway(dt)
 	set_face(fc); shadow.position.y = .015 - h; shadow.scale = Vector3.ONE * clampf(1.0 - x.y * .3, .4, 1)
 	flash = maxf(0, flash - dt * 6)
 	for m in mats: m.set_shader_parameter("flash", flash * .16); m.set_shader_parameter("glow", glow); m.set_shader_parameter("rim_color", glow_col)
@@ -117,7 +130,7 @@ func _reach(limb: String, t: FightSim.Fighter, h: String, w: float) -> void:
 	var pa := sk.get_bone_global_pose(sk.get_bone_parent(A)).basis; sk.set_bone_pose_rotation(A, (pa.inverse() * r[0]).get_rotation_quaternion()); sk.set_bone_pose_rotation(B, (r[0].inverse() * r[1]).get_rotation_quaternion()); sk.set_bone_pose_rotation(C, (r[1].inverse() * gc.basis).get_rotation_quaternion())
 
 func hit(from: Vector3, power: float, height: String) -> void: ## called by the match when this fighter is struck
-	hit_h = height if height in ["high", "mid", "low"] else "mid"; hit_alt = not hit_alt; flash = 1.0; tremble = power
+	last_from = from; hit_h = height if height in ["high", "mid", "low"] else "mid"; hit_alt = not hit_alt; flash = 1.0; tremble = power
 	var d := (position - from).normalized(); var l := Basis(Vector3.UP, yaw).inverse() * d; jolt_v += Vector3(l.z * 9.0, 7.0 if hit_alt else -7.0, -l.x * 6.0) * power
 
 func _react(dt: float, x: FightSim.Fighter) -> void: ## springy follow-through on spine, neck and head; the face itself never bends
@@ -126,17 +139,23 @@ func _react(dt: float, x: FightSim.Fighter) -> void: ## springy follow-through o
 	if jolt.length() < .002: return
 	for k in [["spine", .30], ["chest", .35], ["neck", .5], ["head", .5]]: var i: int = bone[k[0]]; sk.set_bone_pose_rotation(i, sk.get_bone_pose_rotation(i) * Quaternion.from_euler(jolt * k[1]))
 
+func _sway(dt: float) -> void: ## loose cloth follows the body late, then swings past and settles
+	if not cloth or dt <= 0: return
+	var c := sk.global_transform * sk.get_bone_global_pose(bone.spine).origin; var v := Vector3.ZERO if last_c == Vector3.INF else (c - last_c) / dt; last_c = c
+	var want := (sk.global_basis.inverse() * -v.limit_length(6.0)) * .026; want.y = maxf(want.y, -.01); var t := minf(dt, .03)
+	sway_v += ((want - sway) * 210.0 - sway_v * 13.0) * t; sway = (sway + sway_v * t).limit_length(.08); body_mat.set_shader_parameter("sway", sway)
+
 func _trail(limb: String, dt: float) -> void:
 	if Fx.quality == 0: return
 	for q in pts: q[2] -= dt * 7.5
 	while pts.size() and pts[-1][2] <= 0: pts.pop_back()
 	if limb != "":
-		var foot := limb in ["L", "R"]; var s := limb.to_lower(); var e := sk.global_transform * sk.get_bone_global_pose(bone[("foot_" if foot else "hand_") + s]); var m := sk.global_transform * sk.get_bone_global_pose(bone[("shin_" if foot else "lower_arm_") + s]); var dir := (e.origin - m.origin).normalized(); pts.push_front([e.origin + dir * .12, e.origin - dir * .10, 1.0])
+		var foot := limb in ["L", "R"]; var s := limb.to_lower(); var e := sk.global_transform * sk.get_bone_global_pose(bone[("foot_" if foot else "hand_") + s]); var m := sk.global_transform * sk.get_bone_global_pose(bone[("shin_" if foot else "lower_arm_") + s]); var dir := (e.origin - m.origin).normalized(); pts.push_front([e.origin + dir * .08, e.origin - dir * .03, 1.0])
 		if pts.size() > 16: pts.pop_back()
 	var im: ImmediateMesh = trail.mesh; im.clear_surfaces()
 	if pts.size() < 3: return
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	for q in pts: var c := glow_col.lerp(Color.WHITE, .55); im.surface_set_color(Color(c.r, c.g, c.b, q[2] * q[2] * .55)); im.surface_add_vertex(q[0]); im.surface_set_color(Color(c.r, c.g, c.b, 0)); im.surface_add_vertex(q[1])
+	for q in pts: var c := glow_col.lerp(Color.WHITE, .55); im.surface_set_color(Color(c.r, c.g, c.b, q[2] * q[2] * .30)); im.surface_add_vertex(q[0]); im.surface_set_color(Color(c.r, c.g, c.b, 0)); im.surface_add_vertex(q[1])
 	im.surface_end()
 
 func _special(x: FightSim.Fighter, sim: FightSim, prop: String, ph: float) -> void:
