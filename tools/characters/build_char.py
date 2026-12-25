@@ -131,6 +131,16 @@ blur=lambda x:cv2.GaussianBlur(x,(0,0),14)+2; lf_,lb_=blur(ff),blur(bb_); mv=war
 dist=nd.distance_transform_edt(mv); wgt=np.exp(-(dist/11.)**2)[...,None]; mid=(lf_+lb_)/2
 ff=np.clip(ff*(mid/lf_)**wgt,0,255); bb_=np.clip(bb_*(mid/lb_)**wgt,0,255)
 atl[:,:512]=ff.astype('u1'); atl[:,512:]=np.roll(bb_,-1,1)[:,::-1].astype('u1')
+# clothes next to a hand or a carried prop: reflect clean cloth outwards so no skin or prop colour bleeds in
+if not long_skirt or I in(5,6):
+    src=atl.copy(); gx=np.arange(512)
+    for ya_ in range(A):
+        yy_=top+(ya_-4)/sc; rw=min(max((yy_-(ye-95))/18,0),max((ye+75-yy_)/18,0),1)
+        if rw<=0: continue
+        for ox,dr in((0,1),(512,-1)):
+            q_=(gx-256)/sc*dr; w_=np.where(q_>0,np.interp(yy_,TY,wr),np.interp(yy_,TY,wl)); f_=np.abs(q_)/w_
+            sx=256+np.sign(q_)*dr*(1.36*w_-np.abs(q_))*sc; al=np.clip((f_-.68)/.12,0,1)*rw*(f_<1.0)
+            row=np.stack([np.interp(sx,gx,src[ya_,ox:ox+512,c]) for c in range(3)],1); atl[ya_,ox:ox+512]=(src[ya_,ox:ox+512]*(1-al[:,None])+row*al[:,None]).astype('u1')
 def uv(x,y,back): return ((256+(cx-x)*sc+512) if back else 256+(x-cx)*sc)/A, (4+(y-top)*sc)/A
 
 # ------------------------------------------------------------------ skeleton
@@ -307,7 +317,7 @@ neutral=np.clip(base,0,255).astype('u1')
 fs=sorted(glob.glob(R+'/source_refs/character_sheets/grok_*.jpg')); ex=cv2.imread(fs[I*5+2]); eh,ew_=ex.shape[:2]; gc,gr=K['grid']
 def cell(i): c,r=i%gc,i//gc; return ex[int(r*eh/gr):int((r+1)*eh/gr),int(c*ew_/gc):int((c+1)*ew_/gc)]
 ANC=[33,133,362,263,168,6,197,195,5,4]; faces={'neutral':neutral}; rep={}
-for name,idx in(('angry',2),('happy',3),('hurt',4)):
+for name,idx in(('angry',2),('happy',[9,9,13,9,9,11,11,11,3,9][I]),('hurt',4)):
     ce=cv2.resize(cell(idx),None,fx=2,fy=2,interpolation=3); le=lms(ce)
     if le is None: rep[name]='no landmarks'; faces[name]=neutral; continue
     Mx,_=cv2.estimateAffinePartial2D(L0[ANC,:2].astype('f4'),le[ANC,:2].astype('f4'),method=cv2.LMEDS)

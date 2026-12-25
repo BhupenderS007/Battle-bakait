@@ -13,6 +13,9 @@ boot_splash/bg_color=Color(0.07, 0.05, 0.12, 1)
 [autoload]
 
 GameData="*res://scripts/core/game_data.gd"
+Cfg="*res://scripts/core/cfg.gd"
+Snd="*res://scripts/audio/snd.gd"
+Net="*res://scripts/net/net.gd"
 
 [display]
 
