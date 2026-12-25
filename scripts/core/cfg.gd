@@ -30,10 +30,10 @@ func save() -> void:
 
 func apply() -> void:
 	for p in [["Music", "music"], ["SFX", "sfx"], ["Voice", "voice"], ["Crowd", "crowd"]]:
-		var i := AudioServer.get_bus_index(p[0]); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(.0001, d[p[1]]))); AudioServer.set_bus_mute(i, d[p[1]] <= .001)
+		var i := AudioServer.get_bus_index(p[0]); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(.0001, d[p[1]] * float(GameData.balance.get("audio_trim", {}).get(p[1], 1.0))))); AudioServer.set_bus_mute(i, d[p[1]] <= .001)
 	Fx.quality = int(d.quality)
 	if is_inside_tree():
-		get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][d.quality]; get_viewport().scaling_3d_scale = [.7, 1.0, 1.0][d.quality] if use_touch() else [.8, 1.0, 1.0][d.quality]
+		get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][d.quality]; get_viewport().scaling_3d_scale = [.65, .85, 1.0][d.quality] if use_touch() else [.8, 1.0, 1.0][d.quality]
 	if OS.has_feature("pc") and DisplayServer.get_name() != "headless":
 		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if d.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 		if (DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN) != bool(d.fullscreen): DisplayServer.window_set_mode(want)

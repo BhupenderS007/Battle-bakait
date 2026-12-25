@@ -38,7 +38,7 @@ func load_overrides(first := false) -> void:
 	overrides = j.get("game", {}); cfg.max_rooms = clampi(int(j.get("rooms", {}).get("max_rooms", 50)), 1, 500); cfg.maintenance = bool(j.get("rooms", {}).get("maintenance", false)); GameData.apply_overrides(overrides)
 
 func _send(p: P, d: Dictionary, unreliable := false) -> void:
-	if p.peer and p.peer.is_active() and p.away <= 0: p.peer.send(1 if unreliable else 0, var_to_bytes(d), ENetPacketPeer.FLAG_UNRELIABLE_FRAGMENT if unreliable else ENetPacketPeer.FLAG_RELIABLE)
+	if p.peer and p.peer.get_state() == ENetPacketPeer.STATE_CONNECTED and p.away <= 0: p.peer.send(1 if unreliable else 0, var_to_bytes(d), ENetPacketPeer.FLAG_UNRELIABLE_FRAGMENT if unreliable else ENetPacketPeer.FLAG_RELIABLE)
 func _err(p: P, m: String) -> void: _send(p, {"t": "err", "m": m})
 
 func _physics_process(dt: float) -> void:
@@ -50,7 +50,10 @@ func _physics_process(dt: float) -> void:
 		match e[0]:
 			ENetConnection.EVENT_CONNECT: var p := P.new(); p.peer = pr; p.ip = pr.get_remote_address(); peers[pr] = p
 			ENetConnection.EVENT_DISCONNECT:
-				if peers.has(pr): _gone(peers[pr]); peers.erase(pr)
+				if peers.has(pr):
+					var q: P = peers[pr]; peers.erase(pr)
+					if e[2] == 1: _leave(q, false) # said goodbye: free the seat at once
+					else: _gone(q)
 			ENetConnection.EVENT_RECEIVE:
 				var b := pr.get_packet()
 				if peers.has(pr): _packet(peers[pr], b)
@@ -60,10 +63,11 @@ func _packet(p: P, b: PackedByteArray) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - p.win > 1.0: p.win = now; p.msgs = 0
 	p.msgs += 1
+	if p.strikes > 200: p.peer.peer_disconnect(); return
 	if p.msgs > 150 or b.size() > 2048: # flood or oversized packet
 		p.strikes += 1
-		if p.strikes > 200: p.peer.peer_disconnect()
 		return
+	if b.size() < 8: p.strikes += 20; return
 	var d = bytes_to_var(b)
 	if typeof(d) != TYPE_DICTIONARY or typeof(d.get("t")) != TYPE_STRING: p.strikes += 20; return
 	if not p.hello and d.t != "hello": return
@@ -218,7 +222,7 @@ func _gone(p: P) -> void: ## connection lost: hold the seat, a bot plays until t
 	p.away = .001; p.peer = null; var r := _room(p); var s := _seat_of(p); s.bits = 0; s.ready = false; _pass_host(r); _state(r)
 func _leave(p: P, told: bool) -> void:
 	var r := _room(p)
-	if r == null: return
+	if r == null: tokens.erase(p.token); return
 	var s := _seat_of(p); r.seats.erase(s); p.room = ""
 	if told: _send(p, {"t": "left"})
 	else: tokens.erase(p.token)

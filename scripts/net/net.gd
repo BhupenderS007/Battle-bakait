@@ -24,11 +24,11 @@ func send(d: Dictionary) -> void:
 func send_input(b: int) -> void: send({"t": "inp", "b": b})
 func quit_room() -> void: send({"t": "leave"}); info = {}
 func close() -> void:
-	wanted = false; token = ""; info = {}; quit_room(); _drop(); stop_host(); GameData.apply_overrides({}); state.emit("off")
-func _drop() -> void:
+	wanted = false; token = ""; info = {}; _drop(1); stop_host(); GameData.apply_overrides({}); state.emit("off")
+func _drop(code := 0) -> void: ## code 1 tells the server we are leaving for good
 	up = false
 	if host:
-		if peer and peer.is_active(): peer.peer_disconnect_now()
+		if peer and peer.is_active(): peer.peer_disconnect_now(code)
 		host.destroy(); host = null; peer = null
 ## test hook: lose the connection without saying goodbye
 func sever() -> void: _lost()
@@ -58,7 +58,7 @@ func _process(dt: float) -> void:
 func _msg(d: Dictionary) -> void:
 	match d.t:
 		"welcome":
-			token = d.token; retry = 0; GameData.apply_overrides(d.o); state.emit("on"); if_back(d)
+			token = d.token; retry = 0; GameData.apply_overrides(d.o); Cfg.apply(); state.emit("on"); if_back(d)
 		"room": info = d; room.emit(d)
 		"err": error.emit(d.m)
 		"start": started.emit(d)

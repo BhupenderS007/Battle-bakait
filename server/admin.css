@@ -1,0 +1,10 @@
+:root{--ink:#1a0f24;--paper:#fff6e6;--red:#c81f33;--saff:#ff8a1e;--line:#dccbb0;color-scheme:light}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;font:16px/1.5 "Noto Sans Devanagari",system-ui,sans-serif;background:var(--paper);color:var(--ink)}
+h1{font-size:1.4rem;margin:0}h1 small{font-weight:400;opacity:.7}h2{font-size:1.1rem;margin:0 0 .6rem}
+#login{max-width:20rem;margin:18vh auto;display:grid;gap:.7rem;padding:0 1rem}#login h1{font-size:2rem;color:var(--red)}[role=alert]{color:var(--red);min-height:1.5em;margin:0}
+input,textarea{font:inherit;width:100%;padding:.45rem .6rem;border:1px solid #9c8b75;border-radius:5px;background:#fff;color:var(--ink)}input[type=checkbox]{width:1.3rem;height:1.3rem}
+:focus-visible{outline:3px solid var(--saff);outline-offset:1px}button{font:inherit;font-weight:700;padding:.5rem 1rem;border:0;border-radius:5px;background:var(--red);color:#fff;cursor:pointer}button.q{background:none;color:inherit;border:1px solid currentColor}
+header{background:var(--ink);color:var(--paper);display:flex;flex-wrap:wrap;align-items:center;gap:.8rem;padding:.7rem 1.2rem}.sp{flex:1}nav{display:flex;flex-wrap:wrap;gap:.3rem}nav button{background:none;font-weight:500}nav button[aria-current=true]{background:var(--saff);color:var(--ink);font-weight:700}
+#view{padding:1.2rem;max-width:1200px;margin:auto;padding-bottom:6rem}details{border-bottom:1px solid var(--line);padding:.5rem 0}summary{cursor:pointer;font-weight:700;padding:.3rem 0}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:.7rem 1rem;padding:.6rem 0 1rem}.g label{display:grid;gap:.2rem;font-size:.9rem;align-content:start}.g .w{grid-column:1/-1}.ch{background:#ffe2ad}
+footer{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--line);padding:.7rem 1.2rem;display:flex;justify-content:flex-end;align-items:center;gap:1rem}table{border-collapse:collapse;width:100%;font-size:.9rem}td,th{text-align:left;padding:.35rem .6rem;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}td:first-child{white-space:nowrap}

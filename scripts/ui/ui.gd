@@ -6,7 +6,7 @@ const TEAM := [Color("ff7a1a"), Color("19b5b0")]
 static var _th: Theme
 static func display() -> Font: return load("res://assets/fonts/Modak.ttf")
 static func body(w := 600) -> Font:
-	var f := FontVariation.new(); f.base_font = load("res://assets/fonts/Baloo2.ttf"); f.variation_opentype = {"wght": w}; return f
+	var f := FontVariation.new(); f.base_font = load("res://assets/fonts/Baloo2.ttf"); f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): w}; return f
 static func sb(c: Color, skew := .0, r := 6, border := 0, bc := INK, pad := 14) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new(); s.bg_color = c; s.skew = Vector2(skew, 0); s.set_corner_radius_all(r); s.set_border_width_all(border); s.border_color = bc; s.content_margin_left = pad; s.content_margin_right = pad; s.content_margin_top = pad * .4; s.content_margin_bottom = pad * .4; return s
 static func theme() -> Theme:
@@ -20,7 +20,9 @@ static func theme() -> Theme:
 	t.set_color("font_color", "Label", PAPER); t.set_stylebox("panel", "PanelContainer", sb(Color(INK, .92), 0, 10, 3, GOLD, 24))
 	var le := sb(PAPER, 0, 5, 3, INK, 12); t.set_stylebox("normal", "LineEdit", le); t.set_stylebox("focus", "LineEdit", _focus()); t.set_color("font_color", "LineEdit", INK); t.set_color("caret_color", "LineEdit", INK); t.set_color("font_placeholder_color", "LineEdit", Color("6a5f74"))
 	t.set_stylebox("slider", "HSlider", sb(Color("4a3a5c"), 0, 5, 0, INK, 5)); t.set_stylebox("grabber_area", "HSlider", sb(SAFF, 0, 5, 0, INK, 5)); t.set_stylebox("grabber_area_highlight", "HSlider", sb(GOLD, 0, 5, 0, INK, 5))
-	t.set_color("font_color", "CheckButton", PAPER); t.set_font_size("font_size", "CheckButton", 22)
+	for k in ["normal", "hover", "pressed", "hover_pressed", "disabled"]: t.set_stylebox(k, "CheckButton", sb(Color(1, 1, 1, .07), 0, 6, 0, INK, 14))
+	for k in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]: t.set_color(k, "CheckButton", PAPER)
+	t.set_stylebox("focus", "CheckButton", _focus()); t.set_color("font_color", "CheckButton", PAPER); t.set_font_size("font_size", "CheckButton", 22)
 	_th = t; return t
 static func _focus() -> StyleBoxFlat:
 	var f := sb(Color.TRANSPARENT, .12, 5, 4, GOLD); f.draw_center = false; f.set_expand_margin_all(4); return f

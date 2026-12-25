@@ -46,7 +46,7 @@ static func shot(fx: String, n_: int, col: Color) -> Node3D:
 		"kulhad": var k := make("kulhad"); k.scale = Vector3.ONE * 1.6; n.add_child(k)
 		"fire": Mk.ball(n, .24, Mk.mat(Color("ffd060"), 3.0)); Mk.ball(n, .34, Mk.mat(Color(1, .45, .08, .55), 2.0), Vector3(0, 0, -.12), Vector3(1, 1, 1.6)); Mk.ball(n, .28, Mk.mat(Color(1, .25, .05, .35), 2.0), Vector3(0, 0, -.42), Vector3(.8, .8, 1.8))
 		"grape": Mk.ball(n, .085, Color("9bd03a"))
-		"coin": Mk.cyl(n, .20, .20, .04, Mk.mat(Color("f7c92a"), .7), Vector3.ZERO, Vector3(0, 0, 90), 20); Mk.label(n, "₹", 90, Color("7a4a00"))
+		"coin": Mk.cyl(n, .20, .20, .04, Mk.mat(Color("f7c92a"), .7), Vector3.ZERO, Vector3(0, 0, 90), 20); Mk.label(n, "₹", 90, Color("7a4a00"), Vector3.ZERO, true, false)
 		"words": Mk.label(n, ["Floccinaucinihilipilification", "Farrago", "Lalochezia", "Sesquipedalian", "Kerfuffle"][n_ % 5], 64, [Color("ff6ad5"), Color("6ae0ff"), Color("ffe14a"), Color("8aff7a"), Color("ff9a4a")][n_ % 5], Vector3.ZERO, true, false)
 		_: Mk.ball(n, .16, Mk.mat(col, 2.0))
 	Mk.shadow_off(n); return n

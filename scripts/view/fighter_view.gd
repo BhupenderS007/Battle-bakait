@@ -105,7 +105,7 @@ func _special(x: FightSim.Fighter, sim: FightSim, prop: String, ph: float) -> vo
 	var dz := x.st == FightSim.St.DIZZY
 	if dz and stars == null:
 		stars = Node3D.new(); add_child(stars)
-		for i in 4: Mk.label(stars, "★", 70, Color("ffe14a"), Vector3(cos(i * TAU / 4) * .28, 0, sin(i * TAU / 4) * .28))
+		for i in 4: var sp := Sprite3D.new(); sp.texture = Fx.dot("star"); sp.pixel_size = .0032; sp.modulate = Color("ffe14a"); sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED; sp.position = Vector3(cos(i * TAU / 4) * .28, 0, sin(i * TAU / 4) * .28); stars.add_child(sp)
 	if stars: stars.visible = dz; stars.position = Vector3(0, 1.98, 0); stars.rotation.y += .12
 	var wet: bool = x.st == FightSim.St.POWER and sim.powers[x.id][x.pw].fx == "water" and ph > .8 and ph < 2.2
 	if wet and vortex == null:

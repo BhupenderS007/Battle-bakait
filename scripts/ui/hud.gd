@@ -17,23 +17,32 @@ class Bar:
 		var h := size.y * .62; _sk(-4, size.x + 4, -4, h + 8, UI.INK); _sk(0, size.x, 0, h, Color("4a1d2a")); _sk(0, size.x * lag, 0, h, Color("ffe9b0")); var c := col if v > .28 else Color("ff2d3a").lerp(Color("ffd0a0"), .5 + .5 * sin(tt * 12)); _sk(0, size.x * v, 0, h, c); _sk(0, size.x * v, 0, h * .35, Color(1, 1, 1, .28))
 		var my := h + 8; var mh := size.y * .20; _sk(-2, size.x * .72 + 2, my - 2, mh + 4, UI.INK); _sk(0, size.x * .72 * m, my, mh, Color("b06aff") if not ready_ else Color("ffe14a"))
 
+class Pips: ## rounds won, drawn as stars so no font has to supply them
+	extends Control
+	var won := 0; var need := 2; var right := false
+	func _draw() -> void:
+		for k in need:
+			var c := Vector2(size.x - 16 - k * 30 if right else 16.0 + k * 30, 13); var p := PackedVector2Array(); var o := PackedVector2Array()
+			for i in 10: var d := Vector2.from_angle(-PI / 2 + i * PI / 5) * (1.0 if i % 2 == 0 else .48); p.append(c + d * 10); o.append(c + d * 14)
+			draw_colored_polygon(o, UI.INK); draw_colored_polygon(p, UI.GOLD if k < won else Color("7a6a86"))
+
 func setup(s: FightSim, humans: Array, online := false) -> Hud:
 	sim = s; mine = humans; root = Control.new(); root.theme = UI.theme(); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); UI.full(root)
 	var sm := UI.safe(root, 18); sm.mouse_filter = Control.MOUSE_FILTER_IGNORE; var top := UI.hb(18); top.size_flags_vertical = 0; top.mouse_filter = Control.MOUSE_FILTER_IGNORE; sm.add_child(top)
 	for t in 2:
 		var col := UI.vb(6); col.size_flags_horizontal = 3; col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if t == 1:
-			var mid := UI.vb(0); mid.custom_minimum_size.x = 110; mid.mouse_filter = Control.MOUSE_FILTER_IGNORE; clock = UI.label("60", 58, UI.GOLD, true); clock.horizontal_alignment = 1; mid.add_child(clock); pause_b = UI.button("❚❚", func(): pause_pressed.emit(), 18); pause_b.focus_mode = 0; pause_b.size_flags_horizontal = 4; mid.add_child(pause_b); top.add_child(mid)
+			var mid := UI.vb(0); mid.custom_minimum_size.x = 110; mid.mouse_filter = Control.MOUSE_FILTER_IGNORE; clock = UI.label("60", 58, UI.GOLD, true); clock.horizontal_alignment = 1; mid.add_child(clock); pause_b = UI.button("रुकिए", func(): pause_pressed.emit(), 18); pause_b.focus_mode = 0; pause_b.size_flags_horizontal = 4; mid.add_child(pause_b); top.add_child(mid)
 		top.add_child(col); var two := sim.team_size(t) > 1
 		for i in sim.fs.size():
 			var x := sim.fs[i]
 			if x.team != t: continue
 			var row := UI.hb(8); row.mouse_filter = Control.MOUSE_FILTER_IGNORE; col.add_child(row); var pf := Panel.new(); pf.custom_minimum_size = Vector2(52, 52) if two else Vector2(78, 78); pf.clip_contents = true; pf.add_theme_stylebox_override("panel", UI.sb(Color(GameData.fighter(x.id).color).darkened(.2), 0, 8, 3, UI.TEAM[t])); var tr := TextureRect.new(); tr.texture = UI.portrait(x.id); tr.expand_mode = 1; tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; tr.flip_h = t == 1; UI.full(tr); pf.add_child(tr)
-			var b := Bar.new(); b.flip = t == 1; b.col = UI.TEAM[t]; b.custom_minimum_size = Vector2(80, 24 if two else 34); b.size_flags_horizontal = 3; var bx := UI.vb(2); bx.size_flags_horizontal = 3; bx.mouse_filter = Control.MOUSE_FILTER_IGNORE; var nm := UI.label(GameData.fighter(x.id).hindi + ("  ◀ आप" if i in humans and humans.size() == 1 else ""), 18 if two else 23, UI.PAPER, false, 800); nm.add_theme_constant_override("outline_size", 7); nm.add_theme_color_override("font_outline_color", UI.INK); nm.horizontal_alignment = 0 if t == 0 else 2; bx.add_child(nm); bx.add_child(b)
+			var b := Bar.new(); b.flip = t == 1; b.col = UI.TEAM[t]; b.custom_minimum_size = Vector2(80, 24 if two else 34); b.size_flags_horizontal = 3; var bx := UI.vb(2); bx.size_flags_horizontal = 3; bx.mouse_filter = Control.MOUSE_FILTER_IGNORE; var nm := UI.label(GameData.fighter(x.id).hindi + (" (आप)" if i in humans and humans.size() == 1 else ""), 18 if two else 23, UI.PAPER, false, 800); nm.add_theme_constant_override("outline_size", 7); nm.add_theme_color_override("font_outline_color", UI.INK); nm.horizontal_alignment = 0 if t == 0 else 2; bx.add_child(nm); bx.add_child(b)
 			if t == 0: row.add_child(pf); row.add_child(bx)
 			else: row.add_child(bx); row.add_child(pf)
 			cards.append([i, b, pf])
-		var pr := UI.label("", 26, UI.GOLD); pr.horizontal_alignment = 2 if t == 0 else 0; pr.add_theme_constant_override("outline_size", 8); pr.add_theme_color_override("font_outline_color", UI.INK); col.add_child(pr); pips.append(pr)
+		var pr := Pips.new(); pr.right = t == 0; pr.need = int(GameData.balance.rounds_to_win); pr.custom_minimum_size.y = 26; pr.mouse_filter = Control.MOUSE_FILTER_IGNORE; col.add_child(pr); pips.append(pr)
 	for t in 2:
 		var c := UI.label("", 50, UI.GOLD, true); c.set_anchors_preset(Control.PRESET_CENTER_LEFT if t == 0 else Control.PRESET_CENTER_RIGHT); c.offset_left = 50 if t == 0 else -350; c.offset_right = 350 if t == 0 else -50; c.offset_top = -110; c.horizontal_alignment = 0 if t == 0 else 2; root.add_child(c); combo.append(c)
 	center = UI.label("", 120, UI.GOLD, true); center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); center.horizontal_alignment = 1; center.vertical_alignment = 1; center.offset_bottom = -60; center.mouse_filter = Control.MOUSE_FILTER_IGNORE; center.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; root.add_child(center); center.resized.connect(func(): center.pivot_offset = center.size / 2)
@@ -64,9 +73,7 @@ func _process(d: float) -> void:
 	for c in cards:
 		var x := sim.fs[c[0]]; c[1].v = maxf(0, x.hp / x.hp_max); c[1].m = x.meter / 100.0; c[1].ready_ = sim.can_power(x, 0) or sim.can_power(x, 1); c[2].modulate = Color.WHITE if x.hp > 0 else Color(.4, .4, .45)
 	for t in 2:
-		var s := ""; var need := int(GameData.balance.rounds_to_win)
-		for k in need: s += "★" if k < sim.score[t] else "☆"
-		pips[t].text = s
+		if pips[t].won != sim.score[t]: pips[t].won = sim.score[t]; pips[t].queue_redraw()
 		var best := 0; var dm := 0.0
 		for x in sim.fs: if x.team != t and x.combo > best: best = x.combo; dm = x.combo_dmg
 		combo[t].text = "%d हिट!  %d" % [best, dm] if best >= 2 else ""

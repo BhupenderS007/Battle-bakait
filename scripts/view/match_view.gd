@@ -21,7 +21,7 @@ func setup(c: Dictionary) -> String:
 		var tag := ""
 		if online: tag = c.get("names", {}).get(i, "")
 		elif i in humans: tag = "P%d" % (c.humans[i].player + 1)
-		if tag != "": var l := Mk.label(v, tag + "\n▼", 44, UI.TEAM[sim.fs[i].team].lightened(.35), Vector3(0, 2.16, 0), true, false); l.no_depth_test = true; l.name = "tag"
+		if tag != "": var l := Mk.label(v, tag, 48, UI.TEAM[sim.fs[i].team].lightened(.35), Vector3(0, 2.16, 0), true, false); l.no_depth_test = true; l.name = "tag"
 	hud = Hud.new(); add_child(hud); hud.setup(sim, humans, online); hud.pause_pressed.connect(toggle_pause)
 	if online: Net.snap.connect(_on_snap); Net.evs.connect(_events); Net.state.connect(_net_state)
 	Snd.play_music("fight1" if c.arena in ["sansad", "rally"] else "fight2"); Snd.ambience(true); _camera(1.0); return ""
@@ -66,7 +66,7 @@ func _draw_shots(dt: float) -> void:
 	var live := {}
 	for s in sim.shots:
 		live[s.id] = true
-		if not shots.has(s.id): var q: Dictionary = GameData.powers[sim.fs[s.o].id][s.k]; var n := Props.shot(q.fx, s.n, Color(q.color)); add_child(n); n.position = Vector3(s.p.x, s.y, s.p.y); shots[s.id] = n
+		if not shots.has(s.id): var q: Dictionary = GameData.powers[sim.fs[s.o].id][s.k]; var n := Props.shot(q.fx, s.n, Color(q.color)); add_child(n); n.position = Vector3(s.p.x, s.y, s.p.y); shots[s.id] = n; if q.fx == "words": n.get_child(0).position.y = [0.0, .34, -.30][int(s.n) % 3]
 		var m: Node3D = shots[s.id]; m.position = m.position.lerp(Vector3(s.p.x, s.y, s.p.y), 1 - exp(-dt * 40)); m.rotation.y = atan2(s.v.x, s.v.y)
 		if GameData.powers[sim.fs[s.o].id][s.k].fx in ["kulhad", "coin", "grape"]: m.rotation.x += dt * 9
 	for k in shots.keys(): if not live.has(k): shots[k].queue_free(); shots.erase(k)
@@ -77,7 +77,7 @@ func _camera(dt: float) -> void:
 		if x.hp <= 0 and sim.phase == FightSim.Ph.FIGHT: continue
 		lo = lo.min(x.p); hi = hi.max(x.p); n += 1
 	if n == 0: return
-	var c := (lo + hi) / 2; var spread := maxf(hi.x - lo.x, 1.6); var asp := get_viewport().get_visible_rect().size.aspect(); var dist := clampf((spread + 2.7) / (2 * tan(deg_to_rad(cam.fov / 2)) * asp), 4.3, 10.5) + (hi.y - lo.y) * .35
+	var c := (lo + hi) / 2; var spread := maxf(hi.x - lo.x, 1.6); var asp := get_viewport().get_visible_rect().size.aspect(); var dist := clampf((spread + 2.7) / (2 * tan(deg_to_rad(cam.fov / 2)) * asp), 5.0, 10.5) + (hi.y - lo.y) * .35
 	var tp := Vector3(c.x * .94, 1.55 + dist * .07, c.y * .5 + dist); var tl := Vector3(c.x, 1.02, c.y * .5)
 	if sim.phase == FightSim.Ph.INTRO and sim.round_no == 1:
 		var k := clampf(sim.pf / float(sim.B.intro_frames), 0, 1); var t := 0 if k < .5 else 1; var who := _first(t); var kk := fposmod(k * 2, 1.0) if k < 1 else 1.0; var f := views[who].position; var sd := 1 if t == 0 else -1; tp = f + Vector3(sd * (2.1 - kk * .5), 1.5, 2.5 - kk * .3); tl = f + Vector3(sd * .15, 1.28, 0)

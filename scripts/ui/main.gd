@@ -8,7 +8,18 @@ func _ready() -> void:
 	add_child(layer); process_mode = Node.PROCESS_MODE_ALWAYS; get_tree().set_auto_accept_quit(false); get_tree().root.theme = UI.theme(); get_tree().quit_on_go_back = false
 	var tl := CanvasLayer.new(); tl.layer = 50; add_child(tl); toast_l = UI.label("", 26, UI.PAPER, false, 800); toast_l.set_anchors_preset(Control.PRESET_CENTER_TOP); toast_l.grow_horizontal = 2; toast_l.offset_top = 24; toast_l.add_theme_stylebox_override("normal", UI.sb(UI.RED, .1, 6, 3, UI.INK, 26)); toast_l.modulate.a = 0; toast_l.mouse_filter = Control.MOUSE_FILTER_IGNORE; tl.add_child(toast_l)
 	Net.error.connect(toast); Net.room.connect(_on_room); Net.started.connect(_on_started); Net.left.connect(func(): if where in ["lobby", "match"]: online()); Net.state.connect(_on_net)
+	for a in args: if a.begins_with("--smoke"): _smoke(a.get_slice("=", 1)); return
 	splash()
+
+## self-check for exported builds: `-- --smoke=C:/shot.png` plays a 2 v 2 computer match, prints measurements and quits
+func _smoke(out: String) -> void:
+	_load({"teams": [["CHAR_01", "CHAR_04"], ["CHAR_06", "CHAR_09"]], "arena": "rally", "humans": {}, "level": 2})
+	while mv == null: await get_tree().process_frame
+	while mv.sim.phase != FightSim.Ph.FIGHT: await get_tree().process_frame
+	var t := Time.get_ticks_msec(); var n := 0; var worst := 0.0; var dc := 0.0
+	while Time.get_ticks_msec() - t < 8000: var d := Time.get_ticks_usec(); await get_tree().process_frame; worst = maxf(worst, (Time.get_ticks_usec() - d) / 1000.0); n += 1; dc = maxf(dc, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	if out != "": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out)
+	print("SMOKE os=%s gpu=%s fps=%.1f worst_ms=%.1f draw_calls=%d tris=%d video_mem_mb=%.0f ram_mb=%.0f" % [OS.get_name(), RenderingServer.get_video_adapter_name(), n / 8.0, worst, dc, Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0]); get_tree().quit()
 
 func _dedicated(args: PackedStringArray) -> void:
 	var o := {"port": "24680", "data-dir": "", "cert": "", "key": ""}
@@ -45,14 +56,14 @@ func _screen(n: String, a := UI.RED, b := Color("b51a34")) -> Control:
 func _title(p: Control, s := 120) -> void:
 	var t := UI.label(Cfg.title_hi(), s, UI.GOLD, true); t.horizontal_alignment = 1; t.add_theme_constant_override("outline_size", int(s * .22)); p.add_child(t)
 func _head(t: String, back: Callable) -> MarginContainer:
-	var m := UI.safe(screen, 26); var v := UI.vb(14); v.name = "v"; m.add_child(v); var h := UI.hb(20); v.add_child(h); h.add_child(UI.button("◀ वापस", back, 20)); var l := UI.label(t, 50, UI.PAPER, true); h.add_child(l); return m
+	var m := UI.safe(screen, 26); var v := UI.vb(14); v.name = "v"; m.add_child(v); var h := UI.hb(20); v.add_child(h); h.add_child(UI.button("वापस", back, 20)); var l := UI.label(t, 50, UI.PAPER, true); h.add_child(l); return m
 func _drop_match() -> void:
 	if pause_layer: pause_layer.queue_free(); pause_layer = null
 	if mv: mv.queue_free(); mv = null
 
 # ---------------------------------------------------------------- splash and menu
 func splash() -> void:
-	_screen("splash", UI.INK, Color("24142f")); var c := CenterContainer.new(); UI.full(c); screen.add_child(c); var v := UI.vb(10); c.add_child(v); _title(v, 170); var s := UI.label(Cfg.title() + "  •  देसी अखाड़ा", 28, UI.PAPER, false, 800); s.horizontal_alignment = 1; v.add_child(s)
+	_screen("splash", UI.INK, Color("24142f")); var c := CenterContainer.new(); UI.full(c); screen.add_child(c); var v := UI.vb(10); c.add_child(v); _title(v, 170); var s := UI.label(Cfg.title() + " | देसी अखाड़ा", 28, UI.PAPER, false, 800); s.horizontal_alignment = 1; v.add_child(s)
 	var d := UI.label("यह एक काल्पनिक राजनीतिक व्यंग्य वाला आर्केड गेम है। घटनाएँ, संवाद और शक्तियाँ मनगढ़ंत हैं।\nकिसी व्यक्ति या दल से इसका कोई संबंध या समर्थन नहीं है।", 19, Color("cbb8d4")); d.horizontal_alignment = 1; v.add_child(d)
 	v.scale = Vector2.ONE; Snd.say("sys_title"); await get_tree().create_timer(3.2).timeout
 	if where == "splash": menu()
@@ -109,7 +120,7 @@ func select() -> void:
 			if where == "select": arena()
 	screen.set_meta("pick", pick); screen.set_meta("undo", func(): step[0] -= 1; setup.teams[team_of.call(step[0])].pop_back(); refresh.call())
 	for r in GameData.roster:
-		var b := Button.new(); b.custom_minimum_size = Vector2(112, 132); var s := UI.sb(Color(r.color).darkened(.15), 0, 8, 4, UI.INK, 0); var h: StyleBoxFlat = s.duplicate(); h.border_color = UI.GOLD; h.bg_color = Color(r.color).lightened(.2)
+		var b := Button.new(); b.custom_minimum_size = Vector2(122, 150); var s := UI.sb(Color(r.color).darkened(.15), 0, 8, 4, UI.INK, 0); var h: StyleBoxFlat = s.duplicate(); h.border_color = UI.GOLD; h.bg_color = Color(r.color).lightened(.2)
 		for k in ["normal", "pressed", "disabled"]: b.add_theme_stylebox_override(k, s)
 		b.add_theme_stylebox_override("hover", h); b.add_theme_stylebox_override("focus", h); b.clip_contents = true
 		var i := TextureRect.new(); i.texture = UI.portrait(r.id); i.expand_mode = 1; i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; i.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.full(i); i.offset_left = 4; i.offset_right = -4; i.offset_top = 4; i.offset_bottom = -30; b.add_child(i)
@@ -240,7 +251,7 @@ func lobby() -> void:
 		var c := 0
 		for x in d.players:
 			if x.team != t: continue
-			c += 1; var r := UI.hb(12); b.add_child(r); var i := TextureRect.new(); i.texture = UI.portrait(x.ch); i.custom_minimum_size = Vector2(80, 84); i.expand_mode = 1; i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; r.add_child(i); r.add_child(UI.label("%s%s\n%s  %s" % [x.name, " (होस्ट)" if x.host else "", GameData.fighter(x.ch).hindi, "तैयार ✔" if x.ready else ("इंतज़ार..." if x.on else "कनेक्शन टूटा")], 20, UI.PAPER, false, 700))
+			c += 1; var r := UI.hb(12); b.add_child(r); var i := TextureRect.new(); i.texture = UI.portrait(x.ch); i.custom_minimum_size = Vector2(80, 84); i.expand_mode = 1; i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; r.add_child(i); r.add_child(UI.label("%s%s\n%s  %s" % [x.name, " (होस्ट)" if x.host else "", GameData.fighter(x.ch).hindi, "तैयार!" if x.ready else ("इंतज़ार..." if x.on else "कनेक्शन टूटा")], 20, UI.PAPER, false, 700))
 		for k in int(d.size) - c: b.add_child(UI.label("खाली जगह" + (": बॉट खेलेगा" if d.bots else ""), 20, Color("b7a6c4")))
 	var g := UI.hb(6); g.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(g)
 	for r2 in GameData.roster: var b2 := Button.new(); b2.icon = UI.portrait(r2.id); b2.expand_icon = true; b2.custom_minimum_size = Vector2(84, 92); b2.tooltip_text = r2.hindi; b2.add_theme_stylebox_override("normal", UI.sb(Color(r2.color), 0, 6, 4, UI.GOLD if me.ch == r2.id else UI.INK, 4)); b2.pressed.connect(func(): Net.send({"t": "pick", "ch": r2.id})); g.add_child(b2)

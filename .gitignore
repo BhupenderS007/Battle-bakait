@@ -11,3 +11,4 @@ server_data/
 node_modules/
 __pycache__/
 *.log
+BATTLE_BAKAIT_RELEASE/
