@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+render_mode cull_disabled, fog_disabled, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_white; // RG relief, B roughness, A cavity
 uniform bool head = false;
@@ -30,9 +30,10 @@ void fragment() {
 	} else {
 		vec4 d = texture(detail, UV); t = vec3(d.rg * 2.0 - 1.0, 1.0); rough = d.b; cav = d.a;
 	}
-	t = normalize(t); NORMAL_MAP = vec3(t.x * 0.5 + 0.5, 0.5 - t.y * 0.5, 1.0); NORMAL_MAP_DEPTH = 1.0;
-	if (stage) { float sk = smoothstep(0.03, 0.14, c.r - c.b) * step(0.09, c.r); float g = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(c, max(mix(vec3(g), c, 1.28), vec3(0.0)) * 0.70, sk); if (head) c = mix(c * 0.84, c, sk); }
-	ALBEDO = c * 0.92 * mix(0.8, 1.0, cav); ROUGHNESS = rough; SPECULAR = sp; AO = cav; AO_LIGHT_AFFECT = 0.35;
+	t = normalize(t); NORMAL_MAP = vec3(t.x * 0.5 + 0.5, 0.5 - t.y * 0.5, 1.0); NORMAL_MAP_DEPTH = head || cloth ? 1.0 : 1.25;
+	if (stage) { float sk = smoothstep(0.03, 0.14, c.r - c.b) * step(0.09, c.r); float g = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(c, max(mix(vec3(g), c, head ? 1.08 : 1.2), vec3(0.0)) * (head ? 1.0 : 0.88), sk); if (head) c = mix(c * 0.84, c, sk); }
+	if (stage) { float w = max(c.r, max(c.g, c.b)); c *= mix(1.0, (0.38 + (w - 0.38) * 0.22) / max(w, 0.001), step(0.38, w)); } // white cloth keeps its folds
+	ALBEDO = c * 0.92 * mix(cloth || head ? 0.8 : 0.55, 1.0, cav); ROUGHNESS = rough; SPECULAR = sp; AO = cav; AO_LIGHT_AFFECT = 0.35;
 	float r = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = rim_color * r * glow * 0.8 + flash_color * flash;
 }

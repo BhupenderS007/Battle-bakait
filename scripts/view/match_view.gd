@@ -15,7 +15,7 @@ func setup(c: Dictionary) -> String:
 	arena = Arena.new().setup(c.arena); add_child(arena); add_child(Ragdoll.floor_body()); fx = Fx.new(); add_child(fx)
 	cam = Camera3D.new(); cam.fov = 34; cam.near = .1; cam.far = 90; add_child(cam); cam.current = true; arena.fill(cam)
 	for i in sim.fs.size():
-		var v := FighterView.new().setup(sim.fs[i].id); add_child(v); views.append(v); v.glow_col = Color(GameData.powers[sim.fs[i].id][0].color); v.position = Vector3(sim.fs[i].p.x, 0, sim.fs[i].p.y); v.yaw = atan2(sim.fs[i].face.x, sim.fs[i].face.y)
+		var v := FighterView.new().setup(sim.fs[i].id).stage(); add_child(v); views.append(v); v.glow_col = Color(GameData.powers[sim.fs[i].id][0].color); v.position = Vector3(sim.fs[i].p.x, 0, sim.fs[i].p.y); v.yaw = atan2(sim.fs[i].face.x, sim.fs[i].face.y)
 		var r := MeshInstance3D.new(); r.mesh = PlaneMesh.new(); r.mesh.size = Vector2(1.15, 1.15); r.material_override = Fx.bmat(Color(UI.TEAM[sim.fs[i].team], .85), "ring", false); r.cast_shadow = 0; add_child(r); rings.append(r)
 		var tag := ""
 		if online: tag = c.get("names", {}).get(i, "")
@@ -85,6 +85,7 @@ func _camera(dt: float) -> void:
 	if sim.phase == FightSim.Ph.INTRO and sim.round_no == 1:
 		var k := clampf(sim.pf / float(sim.B.intro_frames), 0, 1); var t := 0 if k < .5 else 1; var who := _first(t); var kk := fposmod(k * 2, 1.0) if k < 1 else 1.0; var f := views[who].position; var sd := 1 if t == 0 else -1; tp = f + Vector3(sd * (2.1 - kk * .5), 1.5, 2.5 - kk * .3); tl = f + Vector3(sd * .15, 1.28, 0)
 		if sim.pf < 3 or absi(sim.pf - int(sim.B.intro_frames) / 2) < 2: cam_p = tp; cam_l = tl
+	elif sim.phase == FightSim.Ph.INTRO and sim.pf < 3: orbit = turn; cam_p = tp; cam_l = tl # a new round cuts straight back to the side view
 	elif zoom_t > 0:
 		zoom_t -= dt; var z := views[zoom_i].position; tp = tp.lerp(z + Vector3(signf(sim.fs[zoom_i].face.x) * .9, 1.5, 3.3), .55); tl = tl.lerp(z + Vector3(0, 1.2, 0), .55)
 	elif sim.phase != FightSim.Ph.FIGHT or sim.fs.size() == 2: # knock-out: keep the falling body and the winner in frame, from low down
@@ -92,8 +93,9 @@ func _camera(dt: float) -> void:
 			if views[i].rag == null or not views[i].rag.on or sim.fs[i].hp > 0: continue
 			var h: Vector3 = views[i].rag.bodies.hips.global_position; var o := Vector3(c.x, 0, c.y)
 			if sim.fs.size() == 2: var q := views[1 - i].position; o = Vector3(q.x, 0, q.z)
-			var mid := (h * Vector3(1, 0, 1)).lerp(o, .42); var wide := absf(h.x - o.x) + 2.6; var far := clampf(wide / (2 * tan(deg_to_rad(cam.fov / 2)) * asp), 4.2, 9.0) + maxf(h.z - mid.z, 0)
-			tp = mid + Vector3(0, .75 + far * .06, far); tl = Vector3(mid.x, .72 + h.y * .25, mid.z); break
+			var flat := h * Vector3(1, 0, 1); var mid := flat.lerp(o, .42); var ln := flat - o; var side := Vector3(-ln.z, 0, ln.x) if ln.length() > .3 else Vector3(0, 0, 1); side *= -1.0 if side.z < 0 else 1.0; side = side.normalized(); if side.z < .4: side = Vector3(signf(side.x) * .917, 0, .4)
+			var far := clampf((ln.length() + 2.6) / (2 * tan(deg_to_rad(cam.fov / 2)) * asp), 4.4, 9.0)
+			tp = mid + side * far + Vector3(0, .75 + far * .06, 0); tl = Vector3(mid.x, .78 + h.y * .25, mid.z); break
 	var w := 1 - exp(-dt * (11.0 if up > .4 else 7.0)); cam_p = cam_p.lerp(tp, w); cam_l = cam_l.lerp(tl, w); shake = maxf(0, shake - dt * 1.6); var s := shake * shake * (.22 if Cfg.d.shake else 0.0); cam.position = cam_p + Vector3(randf_range(-s, s), randf_range(-s, s), 0); cam.look_at(cam_l); punch = maxf(0, punch - dt * 5.0); cam.fov = 34.0 - punch * 1.6
 func _first(t: int) -> int:
 	for i in sim.fs.size(): if sim.fs[i].team == t: return i

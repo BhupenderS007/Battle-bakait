@@ -11,29 +11,33 @@ const SETS := {
 	"mela": [Vector3(.52,.62,.58), "ffbe84", 1.25, "8e8cb8", .50, "7d6a80", 28, 110, .9, .85],
 	"akhara": [Vector3(.42,.80,.42), "ffe6c8", 1.35, "8c96b0", .42, "2a2622", 20, 62, 0.0, 1.0],
 	"rooftop": [Vector3(-.45,.74,.52), "c8d8ff", 1.05, "7c8ac0", .56, "1a2745", 26, 120, 1.6, .55]}
-const GROUND := {"akhara": "a89c90", "rally": "c8bcb0", "mela": "c8c0b8"}
+const GROUND := {"akhara": "86a0a2", "rally": "9c9590", "mela": "a89c94"}
 var moving := {}; var clock := 0.0; var beat := 0.0
 
 func setup(id_: String) -> Arena:
 	id = id_; var A := GameData.arena(id); var we := WorldEnvironment.new(); var e := Environment.new(); add_child(we)
 	if SETS.has(id): _dress(e); we.environment = e; return self
+	var dk := .42 if id != "studio" else 0.0
 	var sky := Sky.new(); var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(A.sky[1]); sm.sky_horizon_color = Color(A.sky[0]); sm.ground_horizon_color = Color(A.sky[0]); sm.ground_bottom_color = Color(A.floor).darkened(.4); sm.sun_angle_max = 12; sky.sky_material = sm; sky.radiance_size = Sky.RADIANCE_SIZE_32; sky.process_mode = Sky.PROCESS_MODE_QUALITY
-	e.background_mode = Environment.BG_SKY; e.sky = sky; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(A.sky[0]).lerp(Color.WHITE, .82); e.ambient_light_energy = .50; _look(e)
-	if id != "studio": e.fog_enabled = true; e.fog_light_color = Color(A.sky[0]).lerp(Color.WHITE, .2); e.fog_density = .008
+	sm.sky_top_color = Color(A.sky[1]).darkened(dk); sm.sky_horizon_color = Color(A.sky[0]).darkened(dk); sm.ground_horizon_color = Color(A.sky[0]).darkened(dk); sm.ground_bottom_color = Color(A.floor).darkened(.4); sm.sun_angle_max = 12; sky.sky_material = sm; sky.radiance_size = Sky.RADIANCE_SIZE_32; sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	e.background_mode = Environment.BG_SKY; e.sky = sky; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(A.sky[0]).lerp(Color.WHITE, .82); e.ambient_light_energy = .50 - dk * .5; _look(e)
+	if id != "studio": e.fog_enabled = true; e.fog_light_color = Color(A.sky[0]).darkened(dk); e.fog_density = .008
 	we.environment = e
-	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-48, 28, 0); sun.light_color = Color(A.sun).lerp(Color.WHITE, .6); sun.light_energy = .72; sun.shadow_enabled = Fx.quality > 0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 22; add_child(sun)
+	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-48, 28, 0); sun.light_color = Color(A.sun).lerp(Color.WHITE, .6); sun.light_energy = .72 - dk * .7; sun.light_cull_mask = 1; sun.shadow_enabled = Fx.quality > 0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 22; add_child(sun); _stage_lights(Vector3(.4,.8,.5))
 	var st := Node3D.new(); add_child(st)
-	call("_" + id, st, A); _merge(st); return self
+	call("_" + id, st, A); _merge(st)
+	if id != "studio": _grey(st)
+	return self
 
 func _dress(e: Environment) -> void:
 	var L: Array = SETS[id]; e.background_mode = Environment.BG_COLOR; e.background_color = Color(L[5]); var sp := "res://assets/arenas/sky/%s.webp" % id
 	if ResourceLoader.exists(sp): var sky := Sky.new(); var pm := PanoramaSkyMaterial.new(); pm.panorama = load(sp); pm.energy_multiplier = L[9]; sky.sky_material = pm; sky.radiance_size = Sky.RADIANCE_SIZE_32; e.sky = sky; e.background_mode = Environment.BG_SKY; e.sky_rotation = Vector3(0, L[8], 0)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(L[3]); e.ambient_light_energy = L[4]; e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED; _look(e)
-	e.fog_enabled = true; e.fog_mode = Environment.FOG_MODE_DEPTH; e.fog_light_color = Color(L[5]); e.fog_depth_begin = L[6]; e.fog_depth_end = L[7]; e.fog_sky_affect = 0.0
-	var sun := DirectionalLight3D.new(); add_child(sun); sun.look_at_from_position(L[0] * 10, Vector3.ZERO); sun.light_color = Color(L[1]); sun.light_energy = L[2]; sun.shadow_enabled = Fx.quality > 0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 26; sun.shadow_blur = 1.0
-	if Fx.quality > 0: var rim := DirectionalLight3D.new(); add_child(rim); rim.look_at_from_position((Vector3(-L[0].x, .5, -.7) if id != "rooftop" else Vector3(.8, .35, .5)) * 10, Vector3.ZERO); rim.light_color = Color("ffc98a") if id != "rooftop" else Color("ff9a60"); rim.light_energy = 1.1 if id != "rooftop" else 1.3; rim.light_specular = 0
+	e.fog_enabled = true; e.fog_mode = Environment.FOG_MODE_DEPTH; e.fog_light_color = Color(L[5]); e.fog_depth_begin = 7.0; e.fog_depth_end = L[7] * .8; e.fog_depth_curve = .8; e.fog_sky_affect = 0.0
+	var sun := DirectionalLight3D.new(); add_child(sun); sun.look_at_from_position(L[0] * 10, Vector3.ZERO); sun.light_color = Color(L[1]).lerp(Color.WHITE, .45); sun.light_energy = L[2] * (.55 if id == "rooftop" else .82); sun.light_cull_mask = 1; sun.shadow_enabled = Fx.quality > 0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 26; sun.shadow_blur = 1.0
+	_stage_lights(L[0])
 	var st: Node3D = load("res://assets/arenas/%s.scn" % id).instantiate(); add_child(st)
+	for n in st.get_children(): _calm(n)
 	if GROUND.has(id): # calm the toy-bright floor colours
 		for n in st.get_children():
 			if not (n is MeshInstance3D and n.name == "static"): continue
@@ -53,11 +57,38 @@ func _dress(e: Environment) -> void:
 		elif k not in ["static", "shafts", "city"]: moving[n] = [k, 0, n.position]
 	if Fx.quality == 0 and st.has_node("shafts"): st.get_node("shafts").visible = false
 
+## fighters are on layer 2 with their own lights, so they read the same in every arena
+func _stage_lights(d: Vector3) -> void:
+	var k := DirectionalLight3D.new(); add_child(k); k.look_at_from_position(Vector3(d.x, maxf(d.y * .85, .5), absf(d.z) + .25) * 10, Vector3.ZERO); k.light_color = Color("fff0de"); k.light_energy = {"akhara": 3.1, "rooftop": 3.0, "rally": 2.5}.get(id, 2.3) * (.84 if rich() else 1.0); k.light_cull_mask = 2; k.shadow_caster_mask = 2; k.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	k.shadow_enabled = Fx.quality > 0 and rich(); # a second shadowed sun makes the mobile renderer draw additive effects again
+	k.shadow_caster_mask = 2; k.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; k.directional_shadow_max_distance = 14; k.shadow_blur = 1.2
+	for r in [[Vector3(-signf(d.x) * .9, .55, -.75), "bcd4ff", 2.8 if id in ["rooftop", "akhara"] else 2.0], [Vector3(signf(d.x) * .8, .40, -.85), "ffd9b0", 1.0]]:
+		if Fx.quality == 0 and r[1] != "bcd4ff": continue
+		var l := DirectionalLight3D.new(); add_child(l); l.look_at_from_position(r[0] * 10, Vector3.ZERO); l.light_color = Color(r[1]); l.light_energy = r[2]; l.light_specular = .5; l.light_cull_mask = 2; l.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+func _calm(n: Node) -> void: ## scenery steps back: less colour and light than the fighters
+	if not (n is MeshInstance3D and n.mesh): return
+	for k in n.mesh.get_surface_count():
+		var m: Material = n.mesh.surface_get_material(k)
+		if not (m is StandardMaterial3D) or m.emission_enabled or m.shading_mode == 0 or m.transparency != 0 or m.blend_mode != 0: continue
+		var c := Color.WHITE
+		if m.albedo_texture: var im: Image = m.albedo_texture.get_image(); if im: im = im.duplicate(); if im.is_compressed(): im.decompress(); im.resize(1, 1, Image.INTERPOLATE_LANCZOS); var a := im.get_pixel(0, 0); var g := maxf(a.get_luminance(), .05); c = Color.WHITE.lerp(Color(g / maxf(a.r, .04), g / maxf(a.g, .04), g / maxf(a.b, .04)), .55)
+		m.albedo_color = Color(c.r * .86, c.g * .86, c.b * .86)
+
+func _grey(st: Node) -> void: ## same step back for arenas built from code: vertex and plain colours lose half their strength
+	var done := {}
+	for n in st.find_children("*", "GeometryInstance3D", true, false):
+		var ms := [n.material_override]
+		if n is MeshInstance3D and n.mesh:
+			for k in n.mesh.get_surface_count(): ms.append(n.mesh.surface_get_material(k))
+		for m in ms:
+			if not (m is StandardMaterial3D) or done.has(m) or m.emission_enabled or m.shading_mode == 0 or m.transparency != 0: continue
+			done[m] = true; var g: float = m.albedo_color.get_luminance(); m.albedo_color = m.albedo_color.lerp(Color(g, g, g), .45).darkened(.22)
+
 static func rich() -> bool: return RenderingServer.get_current_rendering_method() == "forward_plus"
 func fill(cam: Camera3D) -> void: ## a soft light that travels with the camera, so faces stay readable
-	var l := DirectionalLight3D.new(); l.light_energy = .42 if id != "rooftop" else .5; l.light_color = Color("fff2e4"); l.light_specular = .25; l.rotation_degrees = Vector3(-14, 16, 0); l.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; cam.add_child(l)
+	var l := DirectionalLight3D.new(); l.light_energy = .42 if id != "rooftop" else .5; l.light_color = Color("fff2e4"); l.light_specular = .25; l.rotation_degrees = Vector3(-14, 16, 0); l.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; l.light_cull_mask = 2; cam.add_child(l)
 func _look(e: Environment) -> void: ## film-like grade; contact shadows and bloom where the renderer has them
-	e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.tonemap_exposure = 1.18; e.adjustment_enabled = true; e.adjustment_saturation = 1.08; e.adjustment_contrast = 1.14
+	e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.tonemap_exposure = 1.12; e.adjustment_enabled = true; e.adjustment_saturation = 1.0; e.adjustment_contrast = 1.10
 	if rich() and Fx.quality > 0:
 		e.ssao_enabled = true; e.ssao_radius = .7; e.ssao_intensity = 3.2; e.ssao_power = 1.6; e.ssao_light_affect = .25
 		e.glow_enabled = true; e.glow_intensity = .55; e.glow_bloom = .04; e.glow_hdr_threshold = 1.05; e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE

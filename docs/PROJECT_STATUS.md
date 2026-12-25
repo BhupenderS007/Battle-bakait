@@ -25,3 +25,10 @@ Implemented = code exists. Tested = an automated test or a recorded run passed. 
 - Models are generated from the design sheets. Motion aims at the feel of Tekken 3 and 5; it is not studio motion capture made for these bodies, so hands and feet can still pass through clothes. Hands are simple fists, and long clothes bend with the legs and have no cloth simulation.
 - Each admin change reaches online players. Offline matches use the numbers shipped with the game.
 - In the admin server, one owner account exists. Room codes and rate limits lower the risk of abuse. They do not make it impossible.
+
+## Realistic cast and contrast pass (25 Dec 2026)
+- DONE: all ten fighters now use the realistic pipeline (sheet-fitted heads, sheet clothes, relief textures). Rahul Gandhi keeps the leather-jacket design instead of the sheet's white shirt.
+- DONE: fighters have their own lights; scenery is darker and greyer; white cloth keeps its folds; knock-out camera turns side-on; fists stay outside broad bodies.
+- TESTED here: core 759, UI 68, admin 35, network, glyphs, 360-match balance. Desktop (Vulkan) and mobile (OpenGL) renderers were both viewed on a software renderer.
+- NOT TESTED: frame rate on a real graphics card, any phone. The APK and EXE in the release folder were not rebuilt and still hold the old look.
+- KNOWN: saris repeat their border along the sides; dark blue suits are the weakest contrast (rooftop); arena thumbnails show the older, brighter arenas; likeness is photo-fitted, not sculpted by an artist.

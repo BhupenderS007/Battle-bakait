@@ -3,11 +3,13 @@ extends Node3D
 ## Draws one fighter from sim state. Owns no game rules.
 const DIR := "res://assets/characters/%s/"
 const HD := ["CHAR_04"] ## fighters whose clothes are separate layers and may swing
+## half width, front, back of the trunk around the chest bone: hands stay outside it
+const TRUNK := {"CHAR_01": Vector3(.181, .171, -.150), "CHAR_02": Vector3(.205, .178, -.175), "CHAR_03": Vector3(.212, .180, -.167), "CHAR_05": Vector3(.208, .166, -.156), "CHAR_06": Vector3(.190, .165, -.163), "CHAR_07": Vector3(.188, .177, -.166), "CHAR_08": Vector3(.200, .145, -.162), "CHAR_09": Vector3(.194, .118, -.186), "CHAR_10": Vector3(.188, .153, -.154)}
 var id := ""; var model: Node3D; var sk: Skeleton3D; var ap: AnimationPlayer
 var mats := []; var faces := {}; var face_now := ""; var cur := ""; var flash := 0.0; var glow := 0.0; var glow_col := Color("ffd9a0")
 var props := {}; var sockets := {}; var yaw := 0.0; var spin := 0.0; var hit_alt := false; var mir := false; var shadow: MeshInstance3D; var scooter: Node3D; var stars: Node3D; var vortex: Node3D
 var head_mat: ShaderMaterial
-var fall := 0; var last_st := -1; var hit_h := "mid"; var air_n := 1.0; var flip := 0.0; var body_mat: ShaderMaterial; var cloth := false; var staged := false; var rag: Ragdoll; var last_from := Vector3.ZERO; var sway := Vector3.ZERO; var sway_v := Vector3.ZERO; var last_c := Vector3.INF; var jolt := Vector3.ZERO; var jolt_v := Vector3.ZERO; var tremble := 0.0; var trail: MeshInstance3D; var pts := []; var kin := 0.0; var bone := {}
+var fall := 0; var last_st := -1; var hit_h := "mid"; var air_n := 1.0; var flip := 0.0; var body_mat: ShaderMaterial; var cloth := false; var rag: Ragdoll; var last_from := Vector3.ZERO; var sway := Vector3.ZERO; var sway_v := Vector3.ZERO; var last_c := Vector3.INF; var jolt := Vector3.ZERO; var jolt_v := Vector3.ZERO; var tremble := 0.0; var trail: MeshInstance3D; var pts := []; var kin := 0.0; var bone := {}
 
 func setup(id_: String) -> FighterView:
 	id = id_; var d := DIR % id; model = load(d + id + ".glb").instantiate(); add_child(model); sk = model.find_children("*", "Skeleton3D", true, false)[0]
@@ -32,6 +34,14 @@ func set_face(f: String) -> void:
 	face_now = f
 	head_mat.set_shader_parameter("tex", faces[f])
 
+func stage() -> FighterView: ## in a match: own lights, own skin depth
+	for m in mats: m.set_shader_parameter("stage", true)
+	_own(self); return self
+
+func _own(n: Node) -> void: ## lit by the fighters' lights
+	for g in n.find_children("*", "VisualInstance3D", true, false) + [n]:
+		if g is VisualInstance3D and not g is Light3D: g.layers = 2
+
 func play(a: String, blend := .1, speed := 1.0) -> void:
 	var full := a + ("_m" if mir else "")
 	if cur == full: return
@@ -41,7 +51,7 @@ func show_prop(p: String) -> void:
 	for k in props: props[k].visible = k == p
 	if p == "" or p == "scooter": return
 	if not props.has(p):
-		var n := Props.make(p); props[p] = n; sockets.hand_r.add_child(n); n.position = Vector3(-.01, -.09, .02)
+		var n := Props.make(p); _own(n); props[p] = n; sockets.hand_r.add_child(n); n.position = Vector3(-.01, -.09, .02)
 	var hand: Node3D = sockets.hand_l if mir else sockets.hand_r
 	if props[p].get_parent() != hand: props[p].reparent(hand, false)
 	props[p].visible = true
@@ -64,7 +74,6 @@ func sync(x: FightSim.Fighter, sim: FightSim, dt: float) -> void:
 		show_prop(""); set_face("hurt"); if stars: stars.visible = false
 		var away := (position - last_from) * Vector3(1, 0, 1); away = away.normalized() if away.length() > .01 else Vector3(-x.face.x, 0, -x.face.y)
 		rag.start(away * 2.6 + Vector3(0, clampf(x.vy * .55, 2.4, 4.2), 0), away.cross(Vector3.UP) * -2.6); return
-	if cloth and not staged: staged = true; for m in mats: m.set_shader_parameter("stage", true)
 	var S := FightSim.St; var h: float = x.y if x.y < 1.2 else 1.2 + (x.y - 1.2) * .7; var tgt := Vector3(x.p.x, h, x.p.y) # tall launches are drawn lower so they stay in frame
 	position = position.lerp(tgt, 1.0 - exp(-dt * 38.0)) if position.distance_to(tgt) < 1.5 else tgt
 	var want := atan2(x.face.x, x.face.y); var cheat := .30 if x.st in FightSim.FREE else (.12 if x.st == S.ATTACK or x.st == S.POWER else .2)
@@ -113,6 +122,7 @@ func sync(x: FightSim.Fighter, sim: FightSim, dt: float) -> void:
 	elif x.st == S.POWER and a in ["whip", "swing", "palm", "lob"]: limb = "r"
 	if mir and limb != "": limb = {"l": "r", "r": "l", "L": "R", "R": "L"}[limb]
 	if x.st == S.ATTACK and x.hit_ok and limb != "" and x.target >= 0: _reach(limb, sim.fs[x.target], sim.moves[x.move].height, smoothstep(.8, 1.05, manual) * (1 - smoothstep(2.05, 2.5, manual)))
+	if TRUNK.has(id) and x.st != S.KO and x.st != S.DOWN: _clear()
 	_react(dt, x); _trail(limb if manual > .45 and manual < 2.35 else "", dt)
 	if x.st == S.KO or x.st == S.DOWN: model.position.y = .02
 	_special(x, sim, prop, manual); _sway(dt)
@@ -125,9 +135,22 @@ func _reach(limb: String, t: FightSim.Fighter, h: String, w: float) -> void:
 	if w <= .01: return
 	var foot := limb in ["L", "R"]; var s := limb.to_lower(); var n: Array = ["thigh_", "shin_", "foot_"] if foot else ["upper_arm_", "lower_arm_", "hand_"]; var A: int = bone[n[0] + s]; var B: int = bone[n[1] + s]; var C: int = bone[n[2] + s]
 	var hy: float = {"high": 1.52, "mid": 1.18, "low": .30}.get(h, 1.2); var goal := sk.to_local(Vector3(t.p.x, t.y + hy, t.p.y) + (global_position - Vector3(t.p.x, global_position.y, t.p.y)).normalized() * .16)
-	var ga := sk.get_bone_global_pose(A); var gb := sk.get_bone_global_pose(B); var gc := sk.get_bone_global_pose(C); var d := goal - gc.origin; goal = gc.origin + d.limit_length(.26) * w
+	var ga := sk.get_bone_global_pose(A); var gb := sk.get_bone_global_pose(B); var gc := sk.get_bone_global_pose(C); var d := goal - gc.origin; _bend(A, B, C, gc.origin + d.limit_length(.26) * w, foot)
+
+func _bend(A: int, B: int, C: int, goal: Vector3, foot: bool) -> void:
+	var ga := sk.get_bone_global_pose(A); var gb := sk.get_bone_global_pose(B); var gc := sk.get_bone_global_pose(C)
 	var mid := gb.origin - ga.origin.lerp(gc.origin, .5); var r := AnimLib._ik(ga.origin, goal, sk.get_bone_rest(B).origin, sk.get_bone_rest(C).origin, mid if mid.length() > .02 else Vector3(0, -1, 0), Vector3(0, 0, 1 if foot else -1))
 	var pa := sk.get_bone_global_pose(sk.get_bone_parent(A)).basis; sk.set_bone_pose_rotation(A, (pa.inverse() * r[0]).get_rotation_quaternion()); sk.set_bone_pose_rotation(B, (r[0].inverse() * r[1]).get_rotation_quaternion()); sk.set_bone_pose_rotation(C, (r[1].inverse() * gc.basis).get_rotation_quaternion())
+
+func _clear() -> void: ## fists rest on the clothes, never inside a broad chest or belly
+	var c := sk.get_bone_global_pose(bone.chest); var inv := c.affine_inverse(); var q: Vector3 = TRUNK[id]
+	for s in ["l", "r"]:
+		var C: int = bone["hand_" + s]; var g := sk.get_bone_global_pose(C); var fist := g * Vector3(0, -.06, 0); var p := inv * fist
+		if p.y > .16 or p.y < -.5: continue
+		var cz := (q.y + q.z) * .5; var ax := q.x + .06; var az := (q.y - q.z) * .5 + .085; var e := Vector2(p.x / ax, (p.z - cz) / az); var n := e.length()
+		if n >= 1.0: continue
+		if n < .05 or e.y < .25: e = Vector2(e.x, maxf(e.y, .6)) # always out to the front
+		e = e.normalized(); var o := Vector3(e.x * ax, p.y, cz + e.y * az); _bend(bone["upper_arm_" + s], bone["lower_arm_" + s], C, g.origin + c.basis * (o - p), false)
 
 func hit(from: Vector3, power: float, height: String) -> void: ## called by the match when this fighter is struck
 	last_from = from; hit_h = height if height in ["high", "mid", "low"] else "mid"; hit_alt = not hit_alt; flash = 1.0; tremble = power
@@ -166,7 +189,7 @@ func _special(x: FightSim.Fighter, sim: FightSim, prop: String, ph: float) -> vo
 	if prop == "broom" and cur.begins_with("spin") and props.has("broom"): props.broom.global_basis = Basis(Vector3.UP, model.rotation.y - PI / 2)
 	if prop in ["ledger", "dictionary"] and cur.trim_suffix("_m") in ["book", "slam"]: props[prop].global_position = (sockets.hand_r.global_position + sockets.hand_l.global_position) * .5 + Vector3(0, .05, 0); props[prop].global_basis = Basis(Vector3.UP, yaw)
 	var ride := prop == "scooter" and ph > .5 and ph < 2.5
-	if ride and scooter == null: scooter = Props.make("scooter"); model.add_child(scooter)
+	if ride and scooter == null: scooter = Props.make("scooter"); _own(scooter); model.add_child(scooter)
 	if scooter: scooter.visible = ride
 	if ride: model.position.y += .16; scooter.position.y = -.16
 	var dz := x.st == FightSim.St.DIZZY

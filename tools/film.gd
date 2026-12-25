@@ -26,4 +26,8 @@ func go():
 			if o.vic == "": mv._physics_process(1 / 60.0)
 			mv._process(1 / 60.0)
 		await RenderingServer.frame_post_draw; root.get_texture().get_image().save_jpg("%s_%04d.jpg" % [o.out, i], .92)
+		if o.has("mask"): # same picture without the fighters, for tools/contrast.py
+			for v in mv.views: v.visible = false
+			await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s_%04d_b.png" % [o.out, i])
+			for v in mv.views: v.visible = true
 	quit()
