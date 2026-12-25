@@ -3,8 +3,7 @@ extends Node3D
 ## Runs or mirrors a match, drives fighters, camera, effects, audio and the victory cinematic.
 signal finished(action: String)
 var sim := FightSim.new(); var views: Array[FighterView] = []; var arena: Arena; var fx: Fx; var hud: Hud; var cam: Camera3D; var cfg := {}
-var ais := {}; var humans: Array = []; var online := false; var shake := 0.0; var hitstop := 0; var zoom_t := 0.0; var zoom_i := -1; var shots := {}; var cam_p := Vector3(0, 1.7, 7); var cam_l := Vector3(0, 1.1, 0); var vic := -1.0; var seat := Vector3.ZERO; var win_i := -1; var steps := {}; var over: Control; var paused := false; var last_sent := -1; var got := 0; var demo := false; var fast := 1; var rings := []; var orbit := 0.0
-const WORDS := ["धड़ाम!", "ढिशुम!", "पटाक!", "भड़ाम!", "चटाक!", "धोबी पछाड़!"]
+var ais := {}; var humans: Array = []; var online := false; var shake := 0.0; var hitstop := 0; var zoom_t := 0.0; var zoom_i := -1; var shots := {}; var cam_p := Vector3(0, 1.7, 7); var cam_l := Vector3(0, 1.1, 0); var vic := -1.0; var seat := Vector3.ZERO; var win_i := -1; var steps := {}; var over: Control; var paused := false; var last_sent := -1; var got := 0; var demo := false; var fast := 1; var rings := []; var orbit := 0.0; var punch := 0.0
 
 ## cfg: teams, arena, humans: {fighter index: {player, dev}}, level, online, you, names
 func setup(c: Dictionary) -> String:
@@ -14,7 +13,7 @@ func setup(c: Dictionary) -> String:
 	else: humans = c.get("humans", {}).keys()
 	for i in sim.fs.size(): if not online and not i in humans: ais[i] = FightAI.new(c.get("level", Cfg.d.difficulty))
 	arena = Arena.new().setup(c.arena); add_child(arena); fx = Fx.new(); add_child(fx)
-	cam = Camera3D.new(); cam.fov = 38; cam.near = .1; cam.far = 90; add_child(cam); cam.current = true
+	cam = Camera3D.new(); cam.fov = 34; cam.near = .1; cam.far = 90; add_child(cam); cam.current = true; arena.fill(cam)
 	for i in sim.fs.size():
 		var v := FighterView.new().setup(sim.fs[i].id); add_child(v); views.append(v); v.glow_col = Color(GameData.powers[sim.fs[i].id][0].color); v.position = Vector3(sim.fs[i].p.x, 0, sim.fs[i].p.y); v.yaw = atan2(sim.fs[i].face.x, sim.fs[i].face.y)
 		var r := MeshInstance3D.new(); r.mesh = PlaneMesh.new(); r.mesh.size = Vector2(1.15, 1.15); r.material_override = Fx.bmat(Color(UI.TEAM[sim.fs[i].team], .85), "ring", false); r.cast_shadow = 0; add_child(r); rings.append(r)
@@ -55,7 +54,7 @@ func _process(dt: float) -> void:
 	if paused and not online: return
 	if vic >= 0: _victory(dt); return
 	var vdt := dt if hitstop <= 0 else dt * .15
-	for i in views.size(): views[i].sync(sim.fs[i], sim, vdt); rings[i].position = Vector3(views[i].position.x, .02, views[i].position.z); rings[i].visible = sim.fs[i].hp > 0; if_tag(i)
+	for i in views.size(): views[i].sync(sim.fs[i], sim, vdt); rings[i].position = Vector3(views[i].position.x, .02, views[i].position.z); rings[i].visible = sim.fs[i].hp > 0 and sim.fs.size() > 2; if_tag(i)
 	_draw_shots(dt); _camera(dt)
 	if online: hud.net.text = "पिंग %d ms" % Net.ping
 func if_tag(i: int) -> void:
@@ -77,18 +76,18 @@ func _camera(dt: float) -> void:
 		if x.hp <= 0 and sim.phase == FightSim.Ph.FIGHT: continue
 		lo = lo.min(x.p); hi = hi.max(x.p); n += 1
 	if n == 0: return
-	var c := (lo + hi) / 2; var spread := maxf(hi.x - lo.x, 1.6); var asp := get_viewport().get_visible_rect().size.aspect(); var dist := clampf((spread + 2.3) / (2 * tan(deg_to_rad(cam.fov / 2)) * asp), 4.3, 10.5) + (hi.y - lo.y) * .2
+	var c := (lo + hi) / 2; var spread := maxf(hi.x - lo.x, 1.6); var asp := get_viewport().get_visible_rect().size.aspect(); var dist := clampf((spread + 1.75) / (2 * tan(deg_to_rad(cam.fov / 2)) * asp), 4.35, 11.5) + (hi.y - lo.y) * .2
 	var turn := 0.0; var up := 0.0 # one on one: swing round so the pair stays side-on; follow launches upward
 	for x in sim.fs: up = maxf(up, x.y if x.y < 1.0 else 1.0 + (x.y - 1.0) * .45)
 	if n == 2 and sim.fs.size() == 2: var d := sim.fs[1].p - sim.fs[0].p; d *= signf(d.x) if d.x != 0 else 1.0; turn = clampf(atan2(d.y, maxf(d.x, .01)), -.42, .42) * smoothstep(.3, 1.0, d.length())
 	dist += minf(up, 1.6) * .9; orbit = lerpf(orbit, turn, 1 - exp(-dt * 3.0))
-	var tp := Vector3(c.x - sin(orbit) * dist, (1.18 if sim.fs.size() == 2 else 2.15) + dist * .075 + up * .45, c.y + cos(orbit) * dist); var tl := Vector3(c.x, .96 + up * .52, c.y)
+	var tp := Vector3(c.x - sin(orbit) * dist, (.92 if sim.fs.size() == 2 else 2.0) + dist * .055 + up * .45, c.y + cos(orbit) * dist); var tl := Vector3(c.x, 1.04 + up * .52, c.y)
 	if sim.phase == FightSim.Ph.INTRO and sim.round_no == 1:
 		var k := clampf(sim.pf / float(sim.B.intro_frames), 0, 1); var t := 0 if k < .5 else 1; var who := _first(t); var kk := fposmod(k * 2, 1.0) if k < 1 else 1.0; var f := views[who].position; var sd := 1 if t == 0 else -1; tp = f + Vector3(sd * (2.1 - kk * .5), 1.5, 2.5 - kk * .3); tl = f + Vector3(sd * .15, 1.28, 0)
 		if sim.pf < 3 or absi(sim.pf - int(sim.B.intro_frames) / 2) < 2: cam_p = tp; cam_l = tl
 	elif zoom_t > 0:
 		zoom_t -= dt; var z := views[zoom_i].position; tp = tp.lerp(z + Vector3(signf(sim.fs[zoom_i].face.x) * .9, 1.5, 3.3), .55); tl = tl.lerp(z + Vector3(0, 1.2, 0), .55)
-	var w := 1 - exp(-dt * 7.0); cam_p = cam_p.lerp(tp, w); cam_l = cam_l.lerp(tl, w); shake = maxf(0, shake - dt * 1.6); var s := shake * shake * (.22 if Cfg.d.shake else 0.0); cam.position = cam_p + Vector3(randf_range(-s, s), randf_range(-s, s), 0); cam.look_at(cam_l)
+	var w := 1 - exp(-dt * 7.0); cam_p = cam_p.lerp(tp, w); cam_l = cam_l.lerp(tl, w); shake = maxf(0, shake - dt * 1.6); var s := shake * shake * (.22 if Cfg.d.shake else 0.0); cam.position = cam_p + Vector3(randf_range(-s, s), randf_range(-s, s), 0); cam.look_at(cam_l); punch = maxf(0, punch - dt * 5.0); cam.fov = 34.0 - punch * 1.6
 func _first(t: int) -> int:
 	for i in sim.fs.size(): if sim.fs[i].team == t: return i
 	return 0
@@ -102,7 +101,9 @@ func _events(ev: Array) -> void:
 			"swing": Snd.sfx("whoosh", 1.2 if e.m.begins_with("light") else .85, -8)
 			"jump": Snd.sfx("jump", 1, -8)
 			"dodge": Snd.sfx("dodge", 1, -4); fx.burst(views[e.i].position + Vector3(0, .1, 0), Color(.8, .7, .5, .5), 6, 1.6, .3, .35, 0, "soft", false)
-			"land": Snd.sfx("fall" if e.hard else "land", 1, 0 if e.hard else -6); fx.burst(views[e.i].position + Vector3(0, .08, 0), Color(.8, .7, .55, .5), 12 if e.hard else 5, 2.2, .3, .45, -1, "soft", false); shake = maxf(shake, .6 if e.hard else 0.0)
+			"land":
+				Snd.sfx("fall" if e.hard else "land", 1, 0 if e.hard else -6); fx.burst(views[e.i].position + Vector3(0, .08, 0), Color(.8, .7, .55, .5), 12 if e.hard else 5, 2.2, .3, .45, -1, "soft", false); shake = maxf(shake, .6 if e.hard else 0.0)
+				if e.hard: fx.crack(views[e.i].position)
 			"deny": if e.i in humans: Snd.sfx("deny", 1, -8)
 			"power": _power_start(e)
 			"active": _power_active(e)
@@ -110,12 +111,12 @@ func _events(ev: Array) -> void:
 			"shot": Snd.sfx("pop", 1.0 + e.n * .06)
 			"pop": var q1: Dictionary = GameData.powers[sim.fs[e.o].id][e.k]; var p1 := Vector3(e.x, e.y, e.z); fx.burst(p1, Color(q1.color), 12 if q1.has("splash") else 6, 3, .15, .35); if_splash(q1, p1)
 			"hit": _hit(e)
-			"throw": Snd.sfx("throw"); shake = .8; fx.word(views[e.j].position + Vector3(0, 1.9, .3), "पटकनी!", UI.GOLD)
-			"tech": Snd.sfx("block"); fx.word((views[e.i].position + views[e.j].position) / 2 + Vector3(0, 1.8, .3), "छुड़ा लिया!", UI.PAPER, 64)
-			"block": Snd.sfx("block"); var bp := _contact(e.i, e.j); fx.flash(bp, Color("7ab8ff"), .8, .14, "ring" if false else "soft"); fx.burst(bp, Color("a8d4ff"), 7, 3, .10, .22); hitstop = 3
+			"throw": Snd.sfx("throw"); shake = .8; hud.move_name(sim.fs[e.i].team, "पटकनी")
+			"tech": Snd.sfx("block"); hud.move_name(sim.fs[e.j].team, "छुड़ा लिया")
+			"block": Snd.sfx("block"); var bp := _contact(e.i, e.j); fx.spark(bp, (views[e.i].position - views[e.j].position).normalized(), .12, Color("5aa0ff")); hitstop = 4; shake = maxf(shake, .22)
 			"armor": Snd.sfx("block", .7); fx.flash(_contact(e.i, e.j), Color("ffd060"), 1.2, .2)
 			"dizzy": Snd.sfx("dizzy"); Snd.cheer("crowd_ooh", -5)
-			"ko": Snd.sfx("ko"); shake = 1.0; hitstop = 9; Snd.cheer("crowd_cheer", -4); arena.set_energy(.8); fx.flash(views[e.i].position + Vector3(0, 1.2, .2), Color("fff0c0"), 3.0, .3)
+			"ko": Snd.sfx("ko"); shake = 1.0; hitstop = 9; Snd.cheer("crowd_cheer", -4); arena.set_energy(.8); fx.flash(views[e.i].position + Vector3(0, 1.2, .2), Color("fff0c0"), 2.2, .25, "soft"); punch = 1.6
 			"round_end": _round_end(e)
 			"match_end": _begin_victory(e.f)
 func if_splash(q: Dictionary, p: Vector3) -> void:
@@ -129,13 +130,13 @@ func _intro() -> void:
 func _contact(i: int, j: int) -> Vector3:
 	var a := views[i].position; var b := views[j].position; return a.lerp(b, .72) + Vector3(0, 1.15, .25)
 func _hit(e: Dictionary) -> void:
-	var p := _contact(e.i, e.j); var big: bool = e.big; views[e.j].hit(views[e.i].position, 1.0 if big else .55, e.get("h", "mid")); Snd.sfx("hit_heavy" if big else "hit_light"); fx.flash(p, Color("ffe08a") if big else Color("fff4d0"), .95 if big else .6, .13); fx.burst(p, Color("ffb03a"), 16 if big else 8, 5 if big else 3.5, .13, .3); hitstop = 9 if big else (6 if e.ctr else 4); shake = maxf(shake, .65 if big else .3)
-	if big or e.c in [3, 5, 7]: fx.word(p + Vector3(randf_range(-.3, .3), .48, .1), WORDS[randi() % (WORDS.size() if big else 5)], UI.GOLD if big else UI.PAPER, 74 if big else 54)
+	var p := _contact(e.i, e.j); p.y = views[e.j].position.y + {"high": 1.48, "mid": 1.14, "low": .32}.get(e.get("h", "mid"), 1.14); var big: bool = e.big; var to := (views[e.j].position - views[e.i].position).normalized(); views[e.j].hit(views[e.i].position, 1.35 if big else .8, e.get("h", "mid")); Snd.sfx("hit_heavy" if big else "hit_light")
+	fx.spark(p, to, 1.0 if big else (.6 if e.ctr else .3), Color("ff8a2a") if big else Color("ffb45a")); fx.burst(p, Color(.75, .7, .62, .28), 6 if big else 3, 1.4, .34, .4, .4, "soft", false); fx.fire(p + Vector3(0, .05, 0), 1.0 if big else .35, Color("ff4a14") if big else Color("ff7a2a")); hitstop = 11 if big else (8 if e.ctr else 5); shake = maxf(shake, .75 if big else .32); punch = maxf(punch, 1.0 if big else .35)
 	if e.c == 4: Snd.say("sys_combo")
 	if big: Snd.cheer("crowd_ooh", -10)
 
 func _power_start(e: Dictionary) -> void:
-	var q: Dictionary = GameData.powers[sim.fs[e.i].id][e.k]; zoom_t = .55; zoom_i = e.i; Snd.sfx("p_charge", 1, -3); Snd.say("power_%s_%d" % [sim.fs[e.i].id, e.k + 1], true); fx.ring(views[e.i].position, Color(q.color), 1.3, .35); fx.word(views[e.i].position + Vector3(-signf(sim.fs[e.i].face.x) * .75, 1.72, .2), q.name + "!", Color(q.color).lightened(.35), 58)
+	var q: Dictionary = GameData.powers[sim.fs[e.i].id][e.k]; zoom_t = .55; zoom_i = e.i; Snd.sfx("p_charge", 1, -3); Snd.say("power_%s_%d" % [sim.fs[e.i].id, e.k + 1], true); fx.ring(views[e.i].position, Color(q.color), 1.3, .35); hud.move_name(sim.fs[e.i].team, q.name)
 	fx.burst(views[e.i].position + Vector3(0, 1, 0), Color(q.color), 14, 2.4, .16, .5, 2.0); views[e.i].glow_col = Color(q.color)
 func _power_active(e: Dictionary) -> void:
 	var x := sim.fs[e.i]; var q: Dictionary = GameData.powers[x.id][e.k]; var c := Color(q.color); var p := views[e.i].position; var f := Vector3(x.face.x, 0, x.face.y); Snd.sfx(q.sfx)
@@ -206,7 +207,7 @@ func _victory(dt: float) -> void:
 	elif vic < 5.2: var k := smoothstep(2.4, 5.0, vic); tp = seat + Vector3(lerpf(1.6, .5, k), lerpf(1.7, 1.55, k), lerpf(4.6, 4.3, k)); tl = seat + Vector3(0, lerpf(1.25, 1.75, k), 0)
 	else: var a := sin((vic - 5.2) * .22) * .24; tp = seat + Vector3(sin(a) * 6.6, 2.0, cos(a) * 6.6); tl = seat + Vector3(0, 1.95, 0)
 	if vic < .05: cam_p = tp; cam_l = tl
-	var w := 1 - exp(-dt * 3.2); cam_p = cam_p.lerp(tp, w); cam_l = cam_l.lerp(tl, w); cam.position = cam_p; cam.look_at(cam_l)
+	var w := 1 - exp(-dt * 3.2); cam_p = cam_p.lerp(tp, w); cam_l = cam_l.lerp(tl, w); cam.position = cam_p; cam.look_at(cam_l); punch = maxf(0, punch - dt * 5.0); cam.fov = 34.0 - punch * 1.6
 func _once(k: String, t: float, f: Callable) -> void:
 	if vic >= t and not steps.has(k): steps[k] = true; f.call()
 func _chant_signs(id: String) -> void: ## the crowd shows what it is chanting

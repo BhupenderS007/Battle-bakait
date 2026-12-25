@@ -14,4 +14,4 @@ void vertex() {
 	tint = UV.x < 0.5 ? INSTANCE_CUSTOM.rgb : (UV.x < 1.5 ? COLOR.rgb : (UV.x < 2.5 ? low : vec3(0.022, 0.018, 0.017)));
 	tint *= 0.55 + 0.45 * smoothstep(0.0, 1.1, VERTEX.y);
 }
-void fragment() { ALBEDO = tint; }
+void fragment() { float g = dot(tint, vec3(0.3, 0.59, 0.11)); ALBEDO = mix(vec3(g), tint, 0.55) * 0.5; ROUGHNESS = 1.0; }

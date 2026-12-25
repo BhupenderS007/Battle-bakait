@@ -10,7 +10,7 @@ var d := {"music": .7, "sfx": .85, "voice": 1.0, "crowd": .7, "quality": 1, "tit
 var keys := [DEF1.duplicate(), DEF2.duplicate()]
 
 func _ready() -> void:
-	if OS.has_feature("mobile"): d.quality = 1
+	d.quality = 1 if OS.has_feature("mobile") else 2
 	var c := ConfigFile.new()
 	if c.load(PATH) == OK:
 		for k in d: d[k] = c.get_value("s", k, d[k])

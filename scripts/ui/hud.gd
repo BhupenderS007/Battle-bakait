@@ -1,7 +1,7 @@
 class_name Hud
 extends CanvasLayer
 ## In-match interface. Reads the sim, never changes it.
-var sim: FightSim; var root: Control; var cards := []; var clock: Label; var pips := []; var center: Label; var sub: Label; var subbox: PanelContainer; var combo := []; var hint: Label; var touch: TouchPad; var mine: Array = []; var power_boxes := []; var t_sub := 0.0; var net: Label; var pause_b: Button
+var sim: FightSim; var root: Control; var cards := []; var clock: Label; var pips := []; var center: Label; var sub: Label; var subbox: PanelContainer; var combo := []; var hint: Label; var touch: TouchPad; var mine: Array = []; var power_boxes := []; var t_sub := 0.0; var net: Label; var pause_b: Button; var names := []
 signal pause_pressed
 
 class Bar:
@@ -14,8 +14,9 @@ class Bar:
 		if flip: a = size.x - x1; b = size.x - x0; s = -s
 		draw_colored_polygon(PackedVector2Array([Vector2(a + s, y), Vector2(b + s, y), Vector2(b, y + h), Vector2(a, y + h)]), c)
 	func _draw() -> void:
-		var h := size.y * .62; _sk(-4, size.x + 4, -4, h + 8, UI.INK); _sk(0, size.x, 0, h, Color("4a1d2a")); _sk(0, size.x * lag, 0, h, Color("ffe9b0")); var c := col if v > .28 else Color("ff2d3a").lerp(Color("ffd0a0"), .5 + .5 * sin(tt * 12)); _sk(0, size.x * v, 0, h, c); _sk(0, size.x * v, 0, h * .35, Color(1, 1, 1, .28))
-		var my := h + 8; var mh := size.y * .20; _sk(-2, size.x * .72 + 2, my - 2, mh + 4, UI.INK); _sk(0, size.x * .72 * m, my, mh, Color("b06aff") if not ready_ else Color("ffe14a"))
+		var h := size.y * .56; _sk(-3, size.x + 3, -3, h + 6, Color("c9c2b4")); _sk(-1.5, size.x + 1.5, -1.5, h + 3, Color("15131a")); _sk(0, size.x, 0, h, Color("3a0d10")); _sk(0, size.x * lag, 0, h, Color("d8341e"))
+		var c := Color("f2a81c").lerp(Color("8fd21e"), smoothstep(.3, .8, v)) if v > .28 else Color("ff2d1a").lerp(Color("ffb080"), .5 + .5 * sin(tt * 12)); _sk(0, size.x * v, 0, h, c.darkened(.28)); _sk(0, size.x * v, 0, h * .55, c); _sk(0, size.x * v, h * .06, h * .16, c.lightened(.45))
+		var my := h + 7; var mh := size.y * .15; _sk(-1.5, size.x * .6 + 1.5, my - 1.5, mh + 3, Color("15131a")); _sk(0, size.x * .6 * m, my, mh, Color("4a8cff") if not ready_ else Color("fff0a0"))
 
 class Pips: ## rounds won, drawn as stars so no font has to supply them
 	extends Control
@@ -44,8 +45,10 @@ func setup(s: FightSim, humans: Array, online := false) -> Hud:
 			cards.append([i, b, pf])
 		var pr := Pips.new(); pr.right = t == 0; pr.need = int(GameData.balance.rounds_to_win); pr.custom_minimum_size.y = 26; pr.mouse_filter = Control.MOUSE_FILTER_IGNORE; col.add_child(pr); pips.append(pr)
 	for t in 2:
-		var c := UI.label("", 50, UI.GOLD, true); c.set_anchors_preset(Control.PRESET_CENTER_LEFT if t == 0 else Control.PRESET_CENTER_RIGHT); c.offset_left = 50 if t == 0 else -350; c.offset_right = 350 if t == 0 else -50; c.offset_top = -110; c.horizontal_alignment = 0 if t == 0 else 2; root.add_child(c); combo.append(c)
-	center = UI.label("", 120, UI.GOLD, true); center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); center.horizontal_alignment = 1; center.vertical_alignment = 1; center.offset_bottom = -60; center.mouse_filter = Control.MOUSE_FILTER_IGNORE; center.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; root.add_child(center); center.resized.connect(func(): center.pivot_offset = center.size / 2)
+		var c := UI.label("", 50, UI.GOLD, true); c.set_anchors_preset(Control.PRESET_CENTER_LEFT if t == 0 else Control.PRESET_CENTER_RIGHT); c.offset_left = 50 if t == 0 else -350; c.offset_right = 350 if t == 0 else -50; c.offset_top = -150; c.horizontal_alignment = 0 if t == 0 else 2; root.add_child(c); combo.append(c)
+	for t in 2:
+		var nl := UI.label("", 30, UI.PAPER, false, 800); nl.set_anchors_preset(Control.PRESET_CENTER_LEFT if t == 0 else Control.PRESET_CENTER_RIGHT); nl.offset_left = 50 if t == 0 else -450; nl.offset_right = 450 if t == 0 else -50; nl.offset_top = -78; nl.horizontal_alignment = 0 if t == 0 else 2; nl.add_theme_constant_override("outline_size", 9); nl.add_theme_color_override("font_outline_color", Color("15131a")); nl.modulate.a = 0; root.add_child(nl); names.append(nl)
+	center = UI.label("", 120, UI.GOLD, false, 800); center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); center.horizontal_alignment = 1; center.vertical_alignment = 1; center.offset_bottom = -60; center.mouse_filter = Control.MOUSE_FILTER_IGNORE; center.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; root.add_child(center); center.resized.connect(func(): center.pivot_offset = center.size / 2)
 	subbox = PanelContainer.new(); subbox.add_theme_stylebox_override("panel", UI.sb(Color(UI.INK, .82), 0, 8, 0, UI.INK, 22)); subbox.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); subbox.grow_horizontal = 2; subbox.grow_vertical = 0; subbox.offset_bottom = -34; sub = UI.label("", 26, UI.PAPER, false, 700); subbox.add_child(sub); subbox.visible = false; subbox.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(subbox)
 	net = UI.label("", 16, UI.PAPER); net.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); net.offset_top = -30; net.offset_left = 14; root.add_child(net)
 	if Cfg.use_touch() and humans.size() > 0: touch = TouchPad.new(); touch.fighter = sim.fs[humans[0]]; root.add_child(touch); subbox.offset_bottom = -8; subbox.offset_top = 0
@@ -59,12 +62,15 @@ func _power_boxes(h: Array) -> void:
 		for k in 2:
 			var q: Dictionary = GameData.powers[x.id][k]; var l := UI.label("", 19, UI.PAPER, false, 700); var pc := PanelContainer.new(); pc.add_theme_stylebox_override("panel", UI.sb(Color(UI.INK, .75), .1, 5, 2, Color("b06aff"), 12)); pc.add_child(l); bx.add_child(pc); power_boxes.append([x, k, l, pc, "[%s] %s" % [OS.get_keycode_string(Cfg.keys[n]["p%d" % (k + 1)]), q.name]])
 
+func move_name(t: int, n: String) -> void: ## name of a power or throw, at that side's edge of the screen
+	var l: Label = names[t]; l.text = n; l.modulate.a = 1; var tw := create_tween(); tw.tween_interval(1.0); tw.tween_property(l, "modulate:a", 0.0, .3)
+
 func _on_sub(t: String, s: float) -> void:
 	if not Cfg.d.subtitles or not is_inside_tree(): return
 	sub.text = t; subbox.visible = true; t_sub = s
 
 func shout(t: String, c := UI.GOLD, s := 120, hold := .8) -> void:
-	center.text = t; center.add_theme_color_override("font_color", c); center.add_theme_font_size_override("font_size", s); center.add_theme_constant_override("outline_size", s / 5); center.modulate.a = 1; center.scale = Vector2.ONE * 1.7; center.pivot_offset = center.size / 2
+	center.text = t; center.add_theme_color_override("font_color", c); center.add_theme_font_size_override("font_size", s); center.add_theme_constant_override("outline_size", s / 7); center.modulate.a = 1; center.scale = Vector2.ONE * 1.7; center.pivot_offset = center.size / 2
 	var tw := create_tween(); tw.tween_property(center, "scale", Vector2.ONE, .14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); tw.tween_interval(hold); tw.tween_property(center, "modulate:a", 0.0, .25)
 
 func _process(d: float) -> void:

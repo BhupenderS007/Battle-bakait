@@ -12,7 +12,8 @@ func setup(id_: String) -> FighterView:
 	id = id_; var d := DIR % id; model = load(d + id + ".glb").instantiate(); add_child(model); sk = model.find_children("*", "Skeleton3D", true, false)[0]
 	for m in model.find_children("*", "MeshInstance3D", true, false):
 		var mt := ShaderMaterial.new(); mt.shader = load("res://assets/shaders/fighter.gdshader"); mt.set_shader_parameter("tex", load(d + ("body.webp" if m.name.begins_with("Body") else "face_neutral.webp")))
-		if Fx.quality > 0: var ol := ShaderMaterial.new(); ol.shader = load("res://assets/shaders/outline.gdshader"); ol.set_shader_parameter("tex", mt.get_shader_parameter("tex")); mt.next_pass = ol
+		if m.name.begins_with("Body"): mt.set_shader_parameter("detail", load(d + "body_d.webp"))
+		else: mt.set_shader_parameter("head", true)
 		m.material_override = mt; mats.append(mt); m.extra_cull_margin = 2.0
 		if not m.name.begins_with("Body"): head_mat = mt
 	for f in ["neutral", "angry", "happy", "hurt"]: faces[f] = load(d + "face_%s.webp" % f)
@@ -51,7 +52,7 @@ static func phase(f: float, s: float, a: float, r: float) -> float:
 	return minf(3, 2 + (f - s - a) / r)
 
 func sync(x: FightSim.Fighter, sim: FightSim, dt: float) -> void:
-	var S := FightSim.St; var h: float = x.y if x.y < 1.0 else 1.0 + (x.y - 1.0) * .45; var tgt := Vector3(x.p.x, h, x.p.y) # tall launches are drawn lower so they stay in frame
+	var S := FightSim.St; var h: float = x.y if x.y < 1.2 else 1.2 + (x.y - 1.2) * .7; var tgt := Vector3(x.p.x, h, x.p.y) # tall launches are drawn lower so they stay in frame
 	position = position.lerp(tgt, 1.0 - exp(-dt * 38.0)) if position.distance_to(tgt) < 1.5 else tgt
 	var want := atan2(x.face.x, x.face.y); var cheat := .30 if x.st in FightSim.FREE else (.12 if x.st == S.ATTACK or x.st == S.POWER else .2)
 	want -= signf(x.face.x) * cheat; yaw = lerp_angle(yaw, want, 1.0 - exp(-dt * 16.0)); spin = 0.0; glow = lerpf(glow, 0, dt * 5)
