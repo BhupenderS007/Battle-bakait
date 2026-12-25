@@ -127,7 +127,8 @@ def neckf(p): # distance from the crew-neck opening
 f1=np.where(isarm>.5,V[:,1]-sly,V[:,1]-hemy); f2=collar-V[:,1]
 BELT=hemy+.075; JH=hemy+.115; SL=Jd['upper_arm_l'][1]-.155; SHY=.235
 tk=ss(BELT+.045,BELT+.005,Vs[:,1])*(isarm<.5); Vs=Vs-nh*(.020*tk)[:,None]
-piece('shirt',Vs,Tt,[np.where(isarm>.5,Vs[:,1]-(SL+.05),Vs[:,1]-(BELT-.03)),np.minimum(neckf(Vs),yct-.012-Vs[:,1])],None,0)
+Vs=Vs-nh*(.018*ss(.095,.135,np.abs(Vs[:,0]))*ss(1.12,1.22,Vs[:,1]))[:,None]
+piece('shirt',Vs,Tt,[np.where(isarm>.40,-.05+0*Vs[:,1],Vs[:,1]-(BELT-.03)),np.minimum(neckf(Vs),yct-.030-Vs[:,1])],None,0)
 opn=lambda y:.030+.050*ss(1.10,1.40,y)
 Vj=hang+nh*.017+nh*(ss(JH+.10,JH-.02,V[:,1])*(isarm<.5)*.012+ss(SL+.06,SL-.01,V[:,1])*(isarm>.5)*.006)[:,None]
 def neckj(p): fr_=(np.sqrt((p[:,0]/.082)**2+(np.minimum(p[:,1]-yct-.01,0)/yh)**2)-1)*.07; return np.where(p[:,2]>0,fr_,yct+.008-p[:,1])
@@ -173,7 +174,7 @@ for j in(0,na):
     for i in range(4): p0=i*R5+j; p1=5*R5+i*R5+j; ct_+=[(p0,p1,p0+R5),(p0+R5,p1,p1+R5)]
 cp=np.array(cp); cw=np.zeros((len(cp),17)); cw[:,2]=.8; cw[:,3]=.2; P.append(['collar',cp,cw,np.array(ct_),None,5])
 # arms: skin from inside the sleeve to the fingertips
-fs_=np.where((g=='body')&(isarm[f].min(1)>.5)&(Vsk[f][:,:,1].max(1)<SL+.10))[0]; ARMUV=vt[tris(ftx[fs_])]; P.append(['arms',Vsk,W.copy(),tris(f[fs_]),None,3])
+fs_=np.where((g=='body')&(isarm[f].min(1)>.5)&(Vsk[f][:,:,1].max(1)<SL+.040))[0]; ARMUV=vt[tris(ftx[fs_])]; P.append(['arms',Vsk,W.copy(),tris(f[fs_]),None,3])
 # pants and shirt must not poke through each other
 def refine(p,A,t):
     e=np.sort(np.vstack([t[:,[0,1]],t[:,[1,2]],t[:,[2,0]]]),1); u,inv=np.unique(e,axis=0,return_inverse=True); inv=inv.ravel(); n_=len(t); m=len(p)+inv; a,b_,c_=m[:n_],m[n_:2*n_],m[2*n_:]
@@ -204,7 +205,7 @@ def folds(po,no,kind):
     x,y,z_=po.T; w1=np.stack([noise(po,[8,8,8],7),noise(po,[8,8,8],19),noise(po,[8,8,8],31)],1)*.016; q=po+w1; bell=lambda c,s_:np.exp(-((y-c)/s_)**2)
     if kind=='leg':
         d1=np.column_stack([x,y+.55*z_*1.0,z_])+w1; back=ss(.3,-.5,no[:,2]); front=1-back
-        k=Jd['shin_l'][1]; j=np.maximum.reduce([bell(k,.07)*(.45+.55*back),bell(SHY+.05,.075),bell(Jd['thigh_l'][1]-.05,.06)]); return crease(d1,[9,42,9],11)*.0125*j+crease(q,[16,70,16],23)*.0050*j+crease(np.column_stack([x,y*.35,z_])+w1,[22,22,22],3)*.0062*(1-j)
+        k=Jd['shin_l'][1]; j=np.maximum.reduce([bell(k,.07)*(.45+.55*back),bell(SHY+.05,.075),bell(Jd['thigh_l'][1]-.05,.06)]); return crease(d1,[9,42,9],11)*.0150*j+crease(q,[16,70,16],23)*.0050*j+crease(np.column_stack([x,y*.35,z_])+w1,[22,22,22],3)*.0085*(1-j)
     if kind=='torso': j=bell(BELT+.05,.10); tw=np.column_stack([x,y+x*.5,z_])+w1; return crease(tw,[8,34,8],11)*.0045*j+crease(np.column_stack([x,y-np.abs(x)*.8,z_])+w1,[10,24,10],5)*.0032*(1-j)
     if kind=='jacket': ar=np.abs(x)>.20; j=np.where(ar,bell(SL+.06,.08),bell(JH+.05,.08)); return crease(q,[9,38,9],41)*.0050*j+crease(np.column_stack([x,y-np.abs(x)*1.0,z_])+w1,[11,26,11],15)*.0036*(1-j)
     return crease(q,[10,44,10],11)*.005
@@ -222,15 +223,33 @@ for bn,l_ in full.items():
 def mhuv(p,t,r0,s1):
     from scipy.spatial import cKDTree
     q=np.unique(t); ix=q; m=-np.ones(len(p),int); m[q]=np.arange(len(q)); d,j=cKDTree(Vsk[bodyi]).query(p[q],k=3); w=1/(d+1e-6); w/=w.sum(1,keepdims=True); uv=(uvv[bodyi][j]*w[...,None]).sum(1); uv=(uv-uv.min(0))/np.ptp(uv,0); return ix,m[t],np.column_stack([r0[0]+uv[:,0]*r0[2],r0[1]+uv[:,1]*r0[3]])
+import scipy.sparse as sps
+def soft(A,t_,it):
+    n_=len(A); e=np.vstack([t_[:,[0,1]],t_[:,[1,2]],t_[:,[2,0]]]); M=sps.coo_matrix((np.ones(len(e)),(e[:,0],e[:,1])),(n_,n_)).tocsr(); M=((M+M.T)>0).astype(float)+sps.eye(n_); M=sps.diags(1/np.asarray(M.sum(1)).ravel())@M
+    for _ in range(it): A=M@A
+    return A
+def waist(name,p,A,t_):
+    A=A.copy(); y=p[:,1]; th=[11,12,14,15]; hj=Jd['thigh_l'][1]
+    if name=='trousers':
+        A=soft(A,t_,14); up=ss(hj-.03,hj+.075,y); A*=(1-up)[:,None]; A[:,0]+=up        # belt and seat belong to the hips
+    else:
+        A[:,0]+=A[:,th].sum(1); A[:,th]=0; arm=A[:,[5,6,8,9]].sum(1)
+        lowb=(ss(BELT+.10,BELT+.01,y) if name=='shirt' else .45*ss(JH+.10,JH-.02,y))*(arm<.2); A*=(1-lowb)[:,None]; A[:,0]+=lowb; A=soft(A,t_,6)
+    return A/A.sum(1,keepdims=True)
 for q_ in P:
     if q_[0] in('shirt','trousers','jacket'):
-        p,Aw,t=refine(q_[1],q_[2],q_[3]); n=normals(p,t); kind={'shirt':'torso','trousers':'leg','jacket':'jacket'}[q_[0]]; h_=folds(p,n,kind); pin=1. if q_[0]!='trousers' else ss(BELT-.03,BELT-.07,p[:,1]); p=p+n*((h_-.5*np.mean(h_))*pin*(.6 if q_[0]=='shirt' else 1.))[:,None]; q_[1],q_[2],q_[3]=p,Aw,t
-WHITE=np.array([214,216,218.]); LEA=np.array([50,38,33.]); PAN=np.array([66,60,57.]); CLO=np.array([40,36,34.])
+        q_[2]=waist(q_[0],q_[1],q_[2],q_[3])
+        p,Aw,t=refine(q_[1],q_[2],q_[3]); n=normals(p,t); kind={'shirt':'torso','trousers':'leg','jacket':'jacket'}[q_[0]]; h_=folds(p,n,kind);
+        if q_[0]=='trousers':
+            hj=Jd['thigh_l'][1]; cz=np.exp(-(np.abs(p[:,0])/.055)**4)*ss(hj-.22,hj-.10,p[:,1])*ss(BELT-.02,BELT-.06,p[:,1]); h_=h_*(1-cz)+np.mean(h_)*.5*cz; p=p*(1-cz[:,None])+soft(p,t,25)*cz[:,None]; n=normals(p,t)
+        pin=1. if q_[0]!='trousers' else ss(BELT-.03,BELT-.07,p[:,1]); p=p+n*((h_-.5*np.mean(h_))*pin*(.6 if q_[0]=='shirt' else 1.))[:,None]; q_[1],q_[2],q_[3]=p,Aw,t
+WHITE=np.array([214,216,218.]); LEA=np.array([50,38,33.]); PAN=np.array([66,60,57.]); CLO=np.array([50,47,46.])
 for name,p,Aw,t,_,mat in P:
     ax=lambda s:Aw[:,[BN.index(n+s) for n in('upper_arm_','lower_arm_','hand_')]].sum(1); n=normals(p,t); lg=np.sign(p[:,0])
     if name=='shirt':
         k=Aw[:,[5,6,8,9]].sum(1)[t].mean(1)>.5; sx=p[t][:,:,0].mean(1)
         for sel,rc,tg in((~k,'torso',Tr),(k&(sx>0),'sl',ALr),(k&(sx<0),'sr',ARr)):
+            if not sel.any(): continue
             tt_=t[sel]; q=np.unique(tt_); cf=axisc(p[q]); ix,ti,uv=cyl(p*1.,tt_,cf,(0,0,1,1),0); uv[:,1]=(uv[:,1]-uv[:,1].min())/np.ptp(uv[:,1]); r0=pad(R[rc]); uv=np.column_stack([r0[0]+uv[:,0]*r0[2],r0[1]+uv[:,1]*r0[3]])
             m,po,no=emit(p,Aw,tt_,n,(ix,ti,uv)); c=look(po,no,tg)
             if rc!='torso': hx=px(po[:,1]); 
@@ -246,7 +265,10 @@ for name,p,Aw,t,_,mat in P:
                 twill=np.sin((x+z_)*2600+y*2600); c=CLO*(1+.05*twill+.07*wear)[:,None]; h=.00010*twill; lx=ax_-np.interp(y,[SHY,Jd['shin_l'][1],Jd['thigh_l'][1]],[.150,.128,.100]); ky=Jd['shin_l'][1]+.005
                 box=np.maximum(np.abs(lx)/.056,np.abs(y-ky)/.088); r_=(np.abs(lx)/.056)**4+(np.abs(y-ky)/.088)**4; pad_=ss(1.05,.95,r_)*(no[:,2]>.05); quilt=np.abs(np.sin((y-ky)*np.pi/.0285)); c=c*(1-pad_[:,None])+LEA*1.15*(1+.10*grain[:,None])*pad_[:,None]; h=h+pad_*(.0016+.0030*quilt**.5); edge=gr(r_-1.05,.10)*(no[:,2]>.05); c=c*(1-.55*edge[:,None])
                 seam=gr(no[:,2]-.02,.05)*(lx>0); st=gr(y-(BELT-.085-1.1*np.maximum(.17-ax_,0)),.0016)*(no[:,2]>0)*(ax_>.09)*(y>BELT-.17); c=c*(1-.5*np.maximum(seam,st)[:,None]); h=h-.0014*np.maximum(seam,st)
-                rough=np.where(pad_>.5,.46,.82); bt=ss(BELT-.046,BELT-.043,y); c=c*(1-bt[:,None])+np.array([26,30,38.])*(1+.12*grain[:,None])*bt[:,None]; h=h*(1-bt)+bt*(.004+.0002*grain-.0012*gr(y-(BELT-.007),.0012)-.0012*gr(y-(BELT-.038),.0012)); rough=np.where(bt>.5,.42,rough); bk=(ax_<.030)&(no[:,2]>0)&(bt>.5); fr__=bk&((ax_>.021)|(np.abs(y-(BELT-.023))>.014)); c[fr__]=[190,192,196]; rough=np.where(fr__,.22,rough); h=h+.004*fr__
+                yt=(Jd['thigh_l'][1]+Jd['shin_l'][1])/2-.005; out_=no[:,0]*np.sign(x); zc=z_-np.median(z_); cq=(np.abs(zc)/.062)**8+(np.abs(y-yt)/.078)**8; cg=ss(1.06,.94,cq)*ss(.35,.55,out_)*(lx>.01); ce=gr(cq-1,.30)*ss(.35,.55,out_)*(lx>.01); cfl=gr(y-(yt+.036),.0020)*cg; plt=np.maximum(gr(zc-.022,.0018),gr(zc+.022,.0018))*cg*(y<yt+.034); csn=(np.hypot(np.abs(zc)-.036,y-yt-.022-.002)<.0055)&(cg>.5)
+                c=c*(1+.16*cg-.55*np.maximum.reduce([ce,cfl,plt*.7]))[:,None]; h=h+.0042*cg+.0016*cg*(y>yt+.036)-.0018*np.maximum(cfl,plt); c[csn]=[176,180,184]
+                side_s=gr(zc+.004,.0016)*ss(.6,.8,out_)*(1-cg); c=c*(1-.45*side_s)[:,None]; h=h-.0014*side_s; fade=ss(-.2,.9,noise(po,[14,14,14],77))*ss(SHY+.42,SHY+.02,y); c=c*(1+.10*fade)[:,None]
+                rough=np.where(pad_>.5,.46,.82); rough=np.where(csn,.25,rough); bt=ss(BELT-.046,BELT-.043,y); c=c*(1-bt[:,None])+np.array([26,30,38.])*(1+.12*grain[:,None])*bt[:,None]; h=h*(1-bt)+bt*(.004+.0002*grain-.0012*gr(y-(BELT-.007),.0012)-.0012*gr(y-(BELT-.038),.0012)); rough=np.where(bt>.5,.42,rough); bk=(ax_<.030)&(no[:,2]>0)&(bt>.5); fr__=bk&((ax_>.021)|(np.abs(y-(BELT-.023))>.014)); c[fr__]=[190,192,196]; rough=np.where(fr__,.22,rough); h=h+.004*fr__
             else:
                 c=LEA*(1+.10*grain+.16*wear)[:,None]; h=.00016*grain; rough=np.full(len(po),.40)+.06*wear
                 if rc=='jt':

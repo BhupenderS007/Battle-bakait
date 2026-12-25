@@ -80,14 +80,14 @@ func _camera(dt: float) -> void:
 	var turn := 0.0; var up := 0.0 # one on one: swing round so the pair stays side-on; follow launches upward
 	for x in sim.fs: up = maxf(up, x.y if x.y < 1.0 else 1.0 + (x.y - 1.0) * .45)
 	if n == 2 and sim.fs.size() == 2: var d := sim.fs[1].p - sim.fs[0].p; d *= signf(d.x) if d.x != 0 else 1.0; turn = clampf(atan2(d.y, maxf(d.x, .01)), -.42, .42) * smoothstep(.3, 1.0, d.length())
-	dist += minf(up, 1.6) * .9; orbit = lerpf(orbit, turn, 1 - exp(-dt * 3.0))
-	var tp := Vector3(c.x - sin(orbit) * dist, (.92 if sim.fs.size() == 2 else 2.0) + dist * .055 + up * .45, c.y + cos(orbit) * dist); var tl := Vector3(c.x, 1.04 + up * .52, c.y)
+	dist += minf(up, 1.6) * 1.9; orbit = lerpf(orbit, turn, 1 - exp(-dt * 3.0))
+	var tp := Vector3(c.x - sin(orbit) * dist, (.92 if sim.fs.size() == 2 else 2.0) + dist * .055 + up * .50, c.y + cos(orbit) * dist); var tl := Vector3(c.x, 1.04 + up * .66, c.y)
 	if sim.phase == FightSim.Ph.INTRO and sim.round_no == 1:
 		var k := clampf(sim.pf / float(sim.B.intro_frames), 0, 1); var t := 0 if k < .5 else 1; var who := _first(t); var kk := fposmod(k * 2, 1.0) if k < 1 else 1.0; var f := views[who].position; var sd := 1 if t == 0 else -1; tp = f + Vector3(sd * (2.1 - kk * .5), 1.5, 2.5 - kk * .3); tl = f + Vector3(sd * .15, 1.28, 0)
 		if sim.pf < 3 or absi(sim.pf - int(sim.B.intro_frames) / 2) < 2: cam_p = tp; cam_l = tl
 	elif zoom_t > 0:
 		zoom_t -= dt; var z := views[zoom_i].position; tp = tp.lerp(z + Vector3(signf(sim.fs[zoom_i].face.x) * .9, 1.5, 3.3), .55); tl = tl.lerp(z + Vector3(0, 1.2, 0), .55)
-	var w := 1 - exp(-dt * 7.0); cam_p = cam_p.lerp(tp, w); cam_l = cam_l.lerp(tl, w); shake = maxf(0, shake - dt * 1.6); var s := shake * shake * (.22 if Cfg.d.shake else 0.0); cam.position = cam_p + Vector3(randf_range(-s, s), randf_range(-s, s), 0); cam.look_at(cam_l); punch = maxf(0, punch - dt * 5.0); cam.fov = 34.0 - punch * 1.6
+	var w := 1 - exp(-dt * (11.0 if up > .4 else 7.0)); cam_p = cam_p.lerp(tp, w); cam_l = cam_l.lerp(tl, w); shake = maxf(0, shake - dt * 1.6); var s := shake * shake * (.22 if Cfg.d.shake else 0.0); cam.position = cam_p + Vector3(randf_range(-s, s), randf_range(-s, s), 0); cam.look_at(cam_l); punch = maxf(0, punch - dt * 5.0); cam.fov = 34.0 - punch * 1.6
 func _first(t: int) -> int:
 	for i in sim.fs.size(): if sim.fs[i].team == t: return i
 	return 0

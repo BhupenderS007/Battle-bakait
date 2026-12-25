@@ -6,7 +6,7 @@ var id := ""; var model: Node3D; var sk: Skeleton3D; var ap: AnimationPlayer
 var mats := []; var faces := {}; var face_now := ""; var cur := ""; var flash := 0.0; var glow := 0.0; var glow_col := Color("ffd9a0")
 var props := {}; var sockets := {}; var yaw := 0.0; var spin := 0.0; var hit_alt := false; var mir := false; var shadow: MeshInstance3D; var scooter: Node3D; var stars: Node3D; var vortex: Node3D
 var head_mat: ShaderMaterial
-var fall := 0; var last_st := -1; var hit_h := "mid"; var air_n := 1.0; var jolt := Vector3.ZERO; var jolt_v := Vector3.ZERO; var tremble := 0.0; var trail: MeshInstance3D; var pts := []; var kin := 0.0; var bone := {}
+var fall := 0; var last_st := -1; var hit_h := "mid"; var air_n := 1.0; var flip := 0.0; var jolt := Vector3.ZERO; var jolt_v := Vector3.ZERO; var tremble := 0.0; var trail: MeshInstance3D; var pts := []; var kin := 0.0; var bone := {}
 
 func setup(id_: String) -> FighterView:
 	id = id_; var d := DIR % id; model = load(d + id + ".glb").instantiate(); add_child(model); sk = model.find_children("*", "Skeleton3D", true, false)[0]
@@ -91,7 +91,10 @@ func sync(x: FightSim.Fighter, sim: FightSim, dt: float) -> void:
 	if manual >= 0:
 		kin += dt; ap.advance(dt); if ap.current_animation != "": ap.seek(minf(manual, ap.current_animation_length - .0005), true)
 	else: ap.advance(dt)
-	model.rotation.y = yaw + spin; model.position = extra
+	model.rotation = Vector3(0, yaw + spin, 0); model.position = extra
+	flip = clampf(x.vy / 9.0, 0, 1) if x.st == S.AIRHIT and x.f <= 2 and x.vy > 4.0 else (flip if x.st == S.AIRHIT else 0.0)
+	if flip > 0 and manual >= 0: # a launch throws the legs over the head, then the body comes round to land flat
+		var a0 := -flip * 1.9 * smoothstep(0, .28, manual) * (1 - smoothstep(.45, .95, manual)); var piv := Vector3(0, .95, 0); var bs := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, a0); model.basis = bs; model.position += piv - bs * piv
 	var limb := ""
 	if x.st == S.ATTACK or (x.st == S.JUMP and x.move == "air"): limb = Motion.LIMB.get(Motion.SET[id].get(a, "@" + a), "")
 	elif x.st == S.POWER and a in ["whip", "swing", "palm", "lob"]: limb = "r"

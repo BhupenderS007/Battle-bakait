@@ -47,6 +47,12 @@ for k,q in faces.items(): cv2.imwrite(f'{OUT}face_{k}.webp',q,[cv2.IMWRITE_WEBP_
 cv2.imwrite(OUT+'body.webp',b['atl'].astype('u1'),[cv2.IMWRITE_WEBP_QUALITY,92]); d=np.clip(b['dn']*255,0,255).astype('u1'); cv2.imwrite(OUT+'body_d.webp',d[...,[2,1,0,3]],[cv2.IMWRITE_WEBP_QUALITY,101])
 # ---- GLB: neck skin follows chest and neck, the skull is rigid
 wh=Wa[vi]; pos=Vh[vi]; hn=normals(Vh,tris(hf))[vi]; low=wh[:,4]<.05; pos=pos-hn*(low*.010)[:,None]; yv=-hv[vi][:,1]; xv=hv[vi][:,0]; mc_=(l[13,1]+l[14,1])/2; bw=ss(mc_-25,mc_+20,yv)*ss(cy+34,cy+4,yv)*ss(1.0,1.7,np.hypot(xv/((l[291,0]-l[61,0])*.52),(yv-mc_)/26))*ss(-.3,.1,hn[:,2]); pos=pos+hn*(bw*.0065)[:,None]
+xe=np.abs(hv[vi][:,0]); ey=-hv[vi][:,1]
+eh=np.load('/tmp/head4.npz')['ear']; em=(np.isin(vi,eh) if eh.dtype.kind in 'iu' and eh.size>8 else (eh[vi] if eh.shape[0]==len(hv) else np.zeros(len(vi)))).astype(float); print('ear verts',int((em>0).sum()))
+for s_ in(1,-1):
+    q=(em>0)&(hv[vi][:,0]*s_>0)
+    if q.sum()<20: continue
+    c_=pos[q].mean(0); root=np.abs(pos[q][:,0]).min(); lift=np.clip((np.abs(pos[q][:,0])-root)/.012,0,1)[:,None]; pos[q]=pos[q]+(pos[q]-c_)*np.array([.10,.17,.17])*lift
 def top4(W): i=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,i,1); w=w/w.sum(1,keepdims=True); i=np.where(w>0,i,0); return i.astype('u1'),w.astype('f4')
 fr_=lambda t:t.astype('u4')
 buf=b'';bv=[];ac=[]

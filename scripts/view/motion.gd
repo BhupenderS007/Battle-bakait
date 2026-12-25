@@ -17,7 +17,7 @@ const STANCE := { ## hipY lean twist | hands | feet | bob rate sway
 	"CHAR_01": [.90, 8, -28, [.12,1.30,.50], [-.12,1.42,.20], [.10,.30], [-.16,-.34], .018, 1.5, .020],
 	"CHAR_02": [.92, 4, -40, [.05,1.56,.42], [-.02,1.25,.24], [.08,.26], [-.12,-.28], .026, 2.0, .035],
 	"CHAR_03": [.93, 2, -24, [.14,1.36,.60], [-.14,1.18,.16], [.10,.30], [-.16,-.32], .012, 1.1, .012],
-	"CHAR_04": [.90, 12, -34, [.09,1.52,.36], [-.08,1.47,.24], [.10,.28], [-.15,-.32], .030, 2.2, .030],
+	"CHAR_04": [.84, 14, -38, [.20,1.40,.52], [-.27,1.36,.30], [.13,.36], [-.20,-.38], .030, 2.0, .034],
 	"CHAR_05": [.86, 10, -22, [.14,1.28,.60], [-.22,1.04,.20], [.14,.32], [-.20,-.32], .010, 0.9, .012],
 	"CHAR_06": [.82, 6, -30, [.10,1.42,.56], [-.22,.98,.12], [.16,.40], [-.18,-.40], .010, 1.0, .010],
 	"CHAR_07": [.89, -2, -20, [.32,1.14,.40], [-.34,1.20,.28], [.14,.26], [-.18,-.28], .022, 1.3, .060],
@@ -28,15 +28,20 @@ const SET := { ## which recorded move or goal pair ("@") each fighter throws
 	"CHAR_01": {"jab":"jab","cross":"straight","hook":"bodyhook","kick":"round","uppercut":"upper","intro":"point","win":"argue"},
 	"CHAR_02": {"jab":"straight","cross":"hook","hook":"@palm","kick":"@push","uppercut":"upper","intro":"happy2","win":"whirl"},
 	"CHAR_03": {"jab":"lunge","cross":"cross","hook":"@palm","kick":"front","uppercut":"upper","intro":"bow","win":"wave"},
-	"CHAR_04": {"jab":"jab","cross":"cross","hook":"hook","kick":"snap","uppercut":"upper","intro":"macho","win":"happy"},
+	"CHAR_04": {"jab":"@h_jab","cross":"@h_cross","hook":"@h_hook","kick":"@h_round","uppercut":"@h_upper","intro":"macho","win":"happy"},
 	"CHAR_05": {"jab":"lunge","cross":"hook","hook":"hammer","kick":"sideR","uppercut":"@shoulder","intro":"point","win":"flex"},
 	"CHAR_06": {"jab":"straight","cross":"cross","hook":"hammer","kick":"front","uppercut":"upper","intro":"macho","win":"flex"},
 	"CHAR_07": {"jab":"straight","cross":"hook","hook":"hammer","kick":"crescent","uppercut":"upper","intro":"chicken","win":"mickey"},
 	"CHAR_08": {"jab":"jab","cross":"straight","hook":"@palm","kick":"sideR","uppercut":"upper","intro":"happy","win":"salsa"},
 	"CHAR_09": {"jab":"lunge","cross":"hook","hook":"hammer","kick":"@push","uppercut":"upper","intro":"argue","win":"point"},
 	"CHAR_10": {"jab":"jab","cross":"cross","hook":"lunge","kick":"sideL","uppercut":"upper","intro":"wave","win":"bow"}}
-const LIMB := {"jab":"l","cross":"r","hook":"l","straight":"r","hammer":"r","bodyhook":"l","upper":"r","lunge":"l","sideL":"L","frontL":"L","sideR":"R","round":"R","front":"R","snap":"R","crescent":"R","@palm":"r","@push":"R","@shoulder":"r","@sweep":"R","@airkick":"R"}
-const GOAL := {
+const LIMB := {"jab":"l","cross":"r","hook":"l","straight":"r","hammer":"r","bodyhook":"l","upper":"r","lunge":"l","sideL":"L","frontL":"L","sideR":"R","round":"R","front":"R","snap":"R","crescent":"R","@palm":"r","@push":"R","@shoulder":"r","@sweep":"R","@airkick":"R","@h_jab":"l","@h_cross":"r","@h_hook":"l","@h_round":"R","@h_upper":"r"}
+const GOAL := { ## wind-up and contact pose, or full keys [phase time, pose] for the heavy set
+	"@h_jab": [[.42, {"hipY":.82,"hipZ":-.04,"twist":-14,"lean":10,"hL":[.20,1.42,.26],"hR":[-.16,1.50,.28]}], [1.0, {"hipY":.79,"hipZ":.20,"twist":-70,"hipTwist":-40,"lean":18,"side":5,"headP":-4,"hL":[.0,1.60,1.12],"hR":[-.12,1.52,.20],"fL":[.12,0,.54],"pR":34}], [1.6, {"hipY":.78,"hipZ":.23,"twist":-74,"hipTwist":-42,"lean":20,"side":5,"hL":[.0,1.59,1.14],"hR":[-.12,1.52,.20],"fL":[.12,0,.54],"pR":36}], [2.25, {"hipZ":.14,"twist":-46,"hL":[.16,1.46,.56],"fL":[.12,0,.48],"pR":22}], [3.0, {}]],
+	"@h_cross": [[.48, {"hipY":.80,"hipZ":-.08,"twist":-66,"hipTwist":-44,"lean":12,"side":6,"hL":[.08,1.50,.56],"hR":[-.30,1.42,-.06],"pR":4}], [1.0, {"hipY":.74,"hipZ":.30,"twist":54,"hipTwist":46,"lean":26,"side":-8,"headP":-10,"hR":[.03,1.56,1.18],"hL":[.20,1.50,.14],"fL":[.13,0,.58],"pR":56}], [1.7, {"hipY":.72,"hipZ":.34,"twist":64,"hipTwist":52,"lean":30,"side":-10,"headP":-12,"hR":[.08,1.52,1.18],"hL":[.24,1.46,.06],"fL":[.13,0,.58],"pR":60}], [2.4, {"hipZ":.16,"twist":6,"hipTwist":4,"lean":18,"hR":[-.12,1.44,.52],"hL":[.20,1.44,.34],"fL":[.13,0,.48],"pR":28}], [3.0, {}]],
+	"@h_hook": [[.55, {"hipY":.68,"hipZ":-.04,"twist":36,"hipTwist":26,"lean":24,"side":-16,"hL":[.58,1.12,.10],"hR":[-.10,1.48,.34],"pR":22}], [1.0, {"hipY":.80,"hipZ":.20,"twist":-84,"hipTwist":-58,"lean":14,"side":10,"hL":[.04,1.40,.84],"hR":[-.16,1.50,.14],"fL":[.18,0,.44],"pL":34,"pR":10}], [1.75, {"hipY":.82,"hipZ":.20,"twist":-112,"hipTwist":-74,"lean":16,"side":12,"hL":[-.42,1.44,.56],"hR":[-.18,1.48,.06],"fL":[.18,0,.44],"pL":42}], [2.4, {"hipZ":.10,"twist":-64,"hipTwist":-40,"hL":[-.02,1.42,.52],"fL":[.16,0,.40],"pL":16}], [3.0, {}]],
+	"@h_round": [[.40, {"hipY":.80,"hipZ":.02,"twist":-64,"hipTwist":-48,"lean":18,"hL":[.10,1.44,.50],"hR":[-.24,1.40,.10],"fL":[.20,0,.30],"pR":30}], [.76, {"hipY":.90,"hipZ":.08,"twist":0,"hipTwist":36,"lean":4,"side":-16,"hL":[.22,1.46,.36],"hR":[-.42,1.20,.10],"fL":[.10,0,.14],"fR":[-.40,.74,.16],"pR":40,"pL":18}], [1.0, {"hipY":.94,"hipZ":.10,"twist":44,"hipTwist":86,"lean":-10,"side":-34,"headP":6,"hL":[.34,1.36,.10],"hR":[-.50,.96,-.26],"fL":[.08,0,.10],"fR":[-.02,1.16,1.02],"pR":-6,"pL":36}], [1.7, {"hipY":.94,"hipZ":.10,"twist":62,"hipTwist":112,"lean":-6,"side":-36,"headP":6,"hL":[.32,1.32,-.04],"hR":[-.46,.92,-.34],"fL":[.08,0,.10],"fR":[.34,1.10,.90],"pR":-6,"pL":38}], [2.35, {"hipY":.88,"hipZ":.10,"twist":26,"hipTwist":50,"lean":10,"side":-10,"hL":[.26,1.40,.30],"hR":[-.30,1.26,.04],"fL":[.10,0,.20],"fR":[.04,.34,.44],"pL":14}], [3.0, {}]],
+	"@h_upper": [[.55, {"hipY":.54,"hipZ":.02,"twist":-64,"hipTwist":-36,"lean":34,"side":14,"headP":-16,"hL":[.16,1.28,.44],"hR":[-.32,.66,.02],"fL":[.16,0,.42],"pR":34}], [1.0, {"hipY":.96,"hipZ":.26,"twist":56,"hipTwist":50,"lean":-10,"side":-8,"headP":-8,"hL":[.30,1.10,-.04],"hR":[.0,1.76,.62],"fL":[.14,0,.46],"pR":58,"pL":14}], [1.7, {"hipY":1.02,"hipZ":.28,"twist":74,"hipTwist":62,"lean":-20,"side":-12,"headP":-18,"hL":[.36,.98,-.20],"hR":[.10,2.20,.26],"fL":[.14,0,.42],"pR":66,"pL":34}], [2.4, {"hipY":.84,"hipZ":.16,"twist":10,"hipTwist":10,"lean":6,"hL":[.24,1.30,.26],"hR":[-.10,1.60,.36],"fL":[.14,0,.42],"pR":30}], [3.0, {}]],
 	"@palm": [{"hipY":.82,"hipZ":-.12,"twist":-62,"lean":4,"hR":[-.22,1.18,-.10],"hL":[.12,1.34,.46]}, {"hipY":.80,"hipZ":.24,"twist":30,"hipTwist":20,"lean":14,"hR":[-.02,1.40,1.02],"hL":[.22,1.10,0],"fL":[.10,0,.52],"pR":25}],
 	"@shoulder": [{"hipY":.66,"twist":-40,"lean":22,"hR":[-.18,.90,.14],"hL":[.16,1.0,.36]}, {"hipY":.98,"hipZ":.30,"twist":48,"lean":-6,"side":-10,"hR":[-.05,1.62,.50],"hL":[.25,1.0,-.12],"fL":[.10,0,.50],"pR":25}],
 	"@push": [{"hipY":.90,"hipZ":-.06,"twist":-10,"lean":10,"fR":[-.06,.52,.30],"hL":[.20,1.30,.40],"hR":[-.24,1.24,.20],"pL":6}, {"hipY":.94,"hipZ":.10,"lean":-16,"twist":16,"hipTwist":24,"headP":8,"fR":[-.02,.66,1.02],"pR":-16,"hL":[.30,1.16,.26],"hR":[-.38,1.10,-.08]}],
@@ -156,6 +161,9 @@ static func attack(sk: Skeleton3D, id: String, mv: String, n: float, act: float,
 	for i in 4: ts.append(1 + i / 4.0)
 	for i in 15: ts.append(2 + i / 14.0)
 	for t in ts:
+		if src.begins_with("@h_"):
+			var ks: Array = GOAL[src]; var at := 0; while not is_equal_approx(ks[at][0], 1.0): at += 1
+			out.append([t, goal(sk, keys(idle(id, 0), ks, t, at + 1))]); continue
 		if src[0] == "@":
 			var w: Dictionary = GOAL[src][0]; var h: Dictionary = GOAL[src][1]; var over := h.duplicate(); over.twist = h.get("twist", 0) * 1.16; over.lean = h.get("lean", 0) * 1.12
 			out.append([t, goal(sk, keys(idle(id, 0), [[.52, w], [1.0, h], [1.6, over], [2.12, over], [3.0, {}]], t, 2))]); continue
@@ -228,6 +236,10 @@ static func set_for(id: String, sk: Skeleton3D) -> Dictionary:
 			var e := (g0 if ph and i == 0 and ks[0][0] == 0 else old(sk, ks[i][1])) as Array; var f := (g0 if ph and i + 1 == ks.size() - 1 else old(sk, ks[i + 1][1])) as Array
 			if ph and (i == 0 or i + 1 == ks.size() - 1): return mix(e, f, w)
 			return old(sk, AnimLib._mix(ks[i][1], ks[i + 1][1], w)))
+	if SET[id].jab == "@h_jab": # heavy set: the rush drives forward with four full-body blows, the last one from below
+		var hit := func(m: String) -> Dictionary: return GOAL[m].filter(func(k): return is_equal_approx(k[0], 1.0))[0][1]
+		var rk := [[.6, GOAL["@h_cross"][0][1]], [1.0, hit.call("@h_cross")], [1.22, hit.call("@h_jab")], [1.44, hit.call("@h_cross")], [1.56, GOAL["@h_upper"][0][1]], [1.72, hit.call("@h_upper")], [2.05, GOAL["@h_upper"][2][1]], [2.5, GOAL["@h_upper"][3][1]], [3.0, {}]]
+		o.rush = seq(120, 3.0, func(u): return goal(sk, keys(idle(id, 0), rk, u * 3.0, 2)))
 	o.stroll = seq(24, 40 / 30.0 * .82, func(t): return plant(sk, stay(sk, "march", t * 40.0)))
 	var wn: String = SET[id].win; var wl := minf(info[wn].n - 1.0, 130); o.win = seq(int(wl) * 2, wl * 2 / 30.0, func(t): return plant(sk, stay(sk, wn, wl * (1 - absf(1 - t * 2)))))
 	var iN: String = SET[id].intro; var il := minf(info[iN].n - 1.0, 66); o.intro = seq(66, 2.2, func(t): return mix(plant(sk, stay(sk, iN, t * il)), g0, smoothstep(.78, 1.0, t)))
