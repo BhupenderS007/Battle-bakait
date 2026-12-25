@@ -1,0 +1,12 @@
+[
+ {"id":"CHAR_01","name":"Arvind Kejriwal","hindi":"अरविंद केजरीवाल","call":"केजरीवाल जी","tag":"मफलर मास्टर","stats":{"speed":1.05,"power":0.96,"health":1.0},"color":"2f5fb3","stance":"side"},
+ {"id":"CHAR_02","name":"Mamata Banerjee","hindi":"ममता बनर्जी","call":"ममता दीदी","tag":"स्कूटर वाली दीदी","stats":{"speed":1.10,"power":0.94,"health":0.97},"color":"4c86c9","stance":"boxer"},
+ {"id":"CHAR_03","name":"Narendra Modi","hindi":"नरेंद्र मोदी","call":"मोदी जी","tag":"झोला उस्ताद","stats":{"speed":0.97,"power":1.05,"health":1.0},"color":"f08a2c","stance":"upright"},
+ {"id":"CHAR_04","name":"Rahul Gandhi","hindi":"राहुल गांधी","call":"राहुल भैया","tag":"पदयात्रा पहलवान","stats":{"speed":1.10,"power":0.97,"health":0.96},"color":"e8e8f0","stance":"boxer"},
+ {"id":"CHAR_05","name":"Amit Shah","hindi":"अमित शाह","call":"शाह जी","tag":"शतरंज का खिलाड़ी","stats":{"speed":0.88,"power":1.12,"health":1.08},"color":"cdb78a","stance":"sturdy"},
+ {"id":"CHAR_06","name":"Yogi Adityanath","hindi":"योगी आदित्यनाथ","call":"योगी जी","tag":"योग योद्धा","stats":{"speed":1.0,"power":1.03,"health":0.99},"color":"ff7a1a","stance":"monk"},
+ {"id":"CHAR_07","name":"Lalu Prasad Yadav","hindi":"लालू प्रसाद यादव","call":"लालू जी","tag":"लालटेन लीजेंड","stats":{"speed":0.93,"power":1.04,"health":1.07},"color":"8fc53a","stance":"loose"},
+ {"id":"CHAR_08","name":"Rekha Gupta","hindi":"रेखा गुप्ता","call":"रेखा जी","tag":"जल तरंग","stats":{"speed":1.06,"power":0.98,"health":0.98},"color":"ff9a2a","stance":"side"},
+ {"id":"CHAR_09","name":"Nirmala Sitharaman","hindi":"निर्मला सीतारमण","call":"निर्मला जी","tag":"बही-खाता क्वीन","stats":{"speed":0.98,"power":1.02,"health":1.0},"color":"b8283a","stance":"upright"},
+ {"id":"CHAR_10","name":"Shashi Tharoor","hindi":"शशि थरूर","call":"थरूर साहब","tag":"शब्दों का सौदागर","stats":{"speed":1.0,"power":1.0,"health":1.0},"color":"3a5fd0","stance":"upright"}
+]

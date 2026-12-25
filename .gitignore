@@ -1,0 +1,13 @@
+.godot/
+build/
+*.apk
+*.exe
+*.pck
+*.keystore
+*.jks
+export_credentials.cfg
+.env
+server_data/
+node_modules/
+__pycache__/
+*.log
